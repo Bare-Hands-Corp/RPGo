@@ -59,10 +59,13 @@ async function gravarOrdens(tx: Prisma.TransactionClient, mesaId: string, tipos:
   }
 }
 
-// Põe um item antes/depois de outro do mesmo pedaço. Trava por mesa: duas pessoas
-// arrumando juntas não se atropelam.
+// Trava por mesa: duas pessoas arrumando juntas não se atropelam.
+const travarCronica = (tx: Prisma.TransactionClient, mesaId: string) =>
+  tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${"cronica:" + mesaId}))`;
+
+// Põe um item antes/depois de outro do mesmo pedaço.
 async function posicionar(tx: Prisma.TransactionClient, mesaId: string, id: string, vizinhoId: string, depois: boolean) {
-  await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${"cronica:" + mesaId}))`;
+  await travarCronica(tx, mesaId);
   const sessao = await tx.sessao.findFirst({ where: { id, mesaId }, select: { pedacoId: true } });
   const alvo = sessao ?? (await tx.diarioFicha.findFirst({ where: { id, mesaId }, select: { pedacoId: true } }));
   if (!alvo) throw new ErroDeUso("Não encontrado. Pode ter sido apagado.");
@@ -97,15 +100,18 @@ export async function salvarPedacoWiki(mesaId: string, id: string | null, dados:
       revalidar(mesaId);
       return { id };
     }
-    const atuais = await prisma.diarioPedaco.findMany({ where: { mesaId }, select: { ordem: true } });
-    if (atuais.length >= MAX_PEDACOS) throw new ErroDeUso("A mesa já tem pedaços demais.");
-    const p = await prisma.diarioPedaco.create({
-      data: {
-        mesaId,
-        titulo,
-        cor: cor ?? CORES_CATEGORIA[atuais.length % CORES_CATEGORIA.length],
-        ordem: Math.max(0, ...atuais.map((x) => x.ordem)) + PASSO_ORDEM,
-      },
+    const p = await prisma.$transaction(async (tx) => {
+      await travarCronica(tx, mesaId);
+      const atuais = await tx.diarioPedaco.findMany({ where: { mesaId }, select: { ordem: true } });
+      if (atuais.length >= MAX_PEDACOS) throw new ErroDeUso("A mesa já tem pedaços demais.");
+      return tx.diarioPedaco.create({
+        data: {
+          mesaId,
+          titulo,
+          cor: cor ?? CORES_CATEGORIA[atuais.length % CORES_CATEGORIA.length],
+          ordem: Math.max(0, ...atuais.map((x) => x.ordem)) + PASSO_ORDEM,
+        },
+      });
     });
     revalidar(mesaId);
     return { id: p.id };
@@ -115,9 +121,12 @@ export async function salvarPedacoWiki(mesaId: string, id: string | null, dados:
 export async function moverPedacoWiki(mesaId: string, id: string, direcao: -1 | 1) {
   return executar(async () => {
     await autorizar(mesaId);
-    const pedacos = await prisma.diarioPedaco.findMany({ where: { mesaId }, select: { id: true, ordem: true } });
-    const ordens = moverPedaco(pedacos, id, direcao === -1 ? -1 : 1);
-    await prisma.$transaction([...ordens].map(([pid, ordem]) => prisma.diarioPedaco.update({ where: { id: pid }, data: { ordem } })));
+    await prisma.$transaction(async (tx) => {
+      await travarCronica(tx, mesaId);
+      const pedacos = await tx.diarioPedaco.findMany({ where: { mesaId }, select: { id: true, ordem: true } });
+      const ordens = moverPedaco(pedacos, id, direcao === -1 ? -1 : 1);
+      for (const [pid, ordem] of ordens) await tx.diarioPedaco.update({ where: { id: pid }, data: { ordem } });
+    });
     revalidar(mesaId);
   });
 }

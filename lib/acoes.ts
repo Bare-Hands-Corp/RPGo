@@ -38,6 +38,11 @@ export function exigir<T extends object>(r: Resultado<T>): T {
   return dados as unknown as T;
 }
 
+// Falha de rede em português: cada navegador escreve a sua em inglês.
+export function erroLegivel(texto: string): string {
+  return /failed to fetch|networkerror|load failed/i.test(texto) ? "Sem conexão. Tente de novo." : texto;
+}
+
 // Id provisório de item otimista.
 export function idTemporario(): string {
   return "temp-" + Math.random().toString(36).slice(2);

@@ -4,7 +4,6 @@
 // as sessões e os acontecimentos de cada um, na ordem que a mesa escolher.
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Swal from "sweetalert2";
 import { DescricaoRica } from "@/components/descricao-rica/descricao-rica";
 import { rotuloDia, rotuloSessao } from "@/lib/diario-tipos";
@@ -32,10 +31,10 @@ import { EditorWiki } from "./texto";
 const COR_SOLTOS = "var(--text-sec)";
 
 export function Cronica() {
-  const { acesso, dados, paginas, categorias } = useWiki();
+  const { acesso, dados, paginas, categorias, endereco } = useWiki();
   const emPrevia = acesso.userId === "__previa__";
   const { separador: sep, pedacos } = dados;
-  const destaque = useSearchParams().get("item");
+  const destaque = endereco.busca.get("item");
   const [arrumando, setArrumando] = useState(false);
   const [criando, setCriando] = useState(false);
 

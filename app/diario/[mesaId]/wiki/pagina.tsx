@@ -4,7 +4,6 @@
 // mencionada em) e a caixa lateral (imagens, ficha, cita, no seu caderno).
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import { DescricaoRica } from "@/components/descricao-rica/descricao-rica";
@@ -23,8 +22,8 @@ import { Familia, Relacoes } from "./relacoes";
 import { Historico, TextoPagina } from "./texto";
 
 export function PaginaView({ p }: { p: PaginaDTO }) {
-  const { mesaId, acesso, categoria, dados, notas, pagina, abrir, acao, nomeAutor, rico } = useWiki();
-  const naLinha = useSearchParams().get("aba") === "linha";
+  const { mesaId, acesso, categoria, dados, notas, pagina, abrir, acao, nomeAutor, rico, endereco } = useWiki();
+  const naLinha = endereco.busca.get("aba") === "linha";
   const c = categoria(p.categoriaId);
   const editavel = podeEditar(acesso, p);
   const [historico, setHistorico] = useState(false);
@@ -92,11 +91,11 @@ export function PaginaView({ p }: { p: PaginaDTO }) {
 
       <div className="wv-pagina-grade">
         <div className="wv-artigo">
-          <Cabecalho key={`cab-${p.atualizadaEm}`} p={p} editavel={editavel} historico={historico} aoHistorico={() => setHistorico((v) => !v)} aoApagar={podeApagar(acesso, p) && !p.doPersonagem ? apagar : undefined} />
+          <Cabecalho key={`cab-${p.id}`} p={p} editavel={editavel} historico={historico} aoHistorico={() => setHistorico((v) => !v)} aoApagar={podeApagar(acesso, p) && !p.doPersonagem ? apagar : undefined} />
 
           {historico && <Historico p={p} />}
 
-          <TextoPagina key={`txt-${p.atualizadaEm}`} p={p} editavel={editavel} />
+          <TextoPagina key={`txt-${p.id}`} p={p} editavel={editavel} />
 
           <Relacoes p={p} />
           <Familia p={p} />
@@ -141,8 +140,8 @@ export function PaginaView({ p }: { p: PaginaDTO }) {
         <aside className="wv-infobox">
           <Imagens p={p} editavel={editavel} />
           {editavel && <EscolherCategoria p={p} aoMudar={(id) => void acao(mudarCategoriaWiki(mesaId, p.id, id))} />}
-          <FichaPagina key={`${p.id}-${p.categoriaId}-${p.atualizadaEm}`} p={p} editavel={editavel} />
-          {c.chave === "acontecimento" && <NaLinha key={`linha-${p.atualizadaEm}`} p={p} editavel={editavel} />}
+          <FichaPagina key={`${p.id}-${p.categoriaId}`} p={p} editavel={editavel} />
+          {c.chave === "acontecimento" && <NaLinha key={`linha-${p.id}`} p={p} editavel={editavel} />}
           {cita.length > 0 && (
             <div className="wv-ligacoes">
               <span className="wv-rotulo">Cita</span>
@@ -194,14 +193,20 @@ function Cabecalho({
   const [editando, setEditando] = useState(false);
   const [nome, setNome] = useState(p.nome);
   const [apelidos, setApelidos] = useState(p.apelidos.join(", "));
-  // O que acabou de ser salvo, até a página voltar do servidor (remonta pela key).
-  const [salvo, setSalvo] = useState<{ nome: string; apelidos: string[] } | null>(null);
-  const mostrado = salvo ?? { nome: p.nome, apelidos: p.apelidos };
+  // O que acabou de ser salvo, até a página voltar do servidor.
+  const [salvo, setSalvo] = useState<{ nome: string; apelidos: string[]; em: string } | null>(null);
+  const mostrado = salvo?.em === p.atualizadaEm ? salvo : { nome: p.nome, apelidos: p.apelidos };
+
+  function editar() {
+    setNome(mostrado.nome);
+    setApelidos(mostrado.apelidos.join(", "));
+    setEditando(true);
+  }
 
   async function salvar() {
     const lista = apelidos.split(",").map((a) => a.trim()).filter(Boolean);
     if (await acao(renomearPaginaWiki(mesaId, p.id, { nome, apelidos: lista }))) {
-      setSalvo({ nome: nome.trim(), apelidos: lista });
+      setSalvo({ nome: nome.trim(), apelidos: lista, em: p.atualizadaEm });
       setEditando(false);
     }
   }
@@ -238,7 +243,7 @@ function Cabecalho({
       )}
       <div className="wv-artigo-acoes">
         {editavel && !editando && (
-          <button type="button" className="wv-btn" onClick={() => setEditando(true)}>
+          <button type="button" className="wv-btn" onClick={editar}>
             <i className="fas fa-pen" /> Nome e apelidos
           </button>
         )}

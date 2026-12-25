@@ -204,15 +204,18 @@ export async function criarCartoesQuadro(mesaId: string, quadroId: string, novos
       .filter((n) => n.tipo === "pagina" && typeof n.refId === "string" && UUID.test(n.refId))
       .map((n) => n.refId as string);
     const jaExistentes: Record<string, string> = {};
-    if (paginasRefIds.length > 0) {
+    const meusIds = new Set(novos.map((n) => n.id));
+    const anotarExistentes = async () => {
+      if (paginasRefIds.length === 0) return;
       const existentes = await prisma.diarioCartao.findMany({
         where: { quadroId, tipo: "pagina", refId: { in: paginasRefIds }, apagadoEm: null },
         select: { id: true, refId: true },
       });
       for (const e of existentes) {
-        if (e.refId) jaExistentes[e.refId] = e.id;
+        if (e.refId && !meusIds.has(e.id)) jaExistentes[e.refId] = e.id;
       }
-    }
+    };
+    await anotarExistentes();
 
     const sessao =
       (await prisma.sessao.findFirst({ where: { mesaId, encerradaEm: null }, select: { id: true } })) ??
@@ -256,7 +259,9 @@ export async function criarCartoesQuadro(mesaId: string, quadroId: string, novos
       });
     }
     if (dados.length > 0) {
-      await prisma.diarioCartao.createMany({ data: dados });
+      // Página pendurada por outra pessoa neste instante, ou envio repetido: não duplica.
+      const { count } = await prisma.diarioCartao.createMany({ data: dados, skipDuplicates: true });
+      if (count < dados.length) await anotarExistentes();
       await tocar(quadroId);
     }
     return Object.keys(jaExistentes).length > 0 ? { jaExistentes } : undefined;
@@ -339,7 +344,8 @@ export async function atualizarCartoesQuadro(mesaId: string, quadroId: string, m
   });
 }
 
-export async function alternarVotoCartaoQuadro(mesaId: string, quadroId: string, cartaoId: string, valor: ValorVoto) {
+// `votado`: como o voto deve ficar (repetir o envio não desfaz). Sem ele, alterna.
+export async function alternarVotoCartaoQuadro(mesaId: string, quadroId: string, cartaoId: string, valor: ValorVoto, votado?: boolean) {
   return executar<{ votos: ResumoVotos }>(async () => {
     const acesso = await autorizar(mesaId);
     const { q, comp } = await quadroEditavel(mesaId, quadroId, acesso);
@@ -354,8 +360,8 @@ export async function alternarVotoCartaoQuadro(mesaId: string, quadroId: string,
 
     const chave = { cartaoId_userId: { cartaoId: c.id, userId: acesso.userId } };
     const atual = await prisma.diarioVoto.findUnique({ where: chave, select: { valor: true } });
-    if (atual && atual.valor === valor) {
-      await prisma.diarioVoto.delete({ where: chave });
+    if (votado === undefined ? atual?.valor === valor : !votado) {
+      await prisma.diarioVoto.deleteMany({ where: { cartaoId: c.id, userId: acesso.userId } });
     } else {
       await prisma.diarioVoto.upsert({
         where: chave,
@@ -489,14 +495,19 @@ export async function criarLigacaoQuadro(mesaId: string, quadroId: string, id: s
     const { q, comp } = await quadroEditavel(mesaId, quadroId, acesso);
     idValido(id);
     if (deId === paraId) throw new ErroDeUso("Um cartão não se liga a ele mesmo.");
-    const pontas = await prisma.diarioCartao.findMany({
-      where: { quadroId, apagadoEm: null, id: { in: [deId, paraId] } },
-      select: { id: true, oculto: true },
+    const campos = lerLigacao(dados);
+    await prisma.$transaction(async (tx) => {
+      // Trava os dois cartões: apagar um deles espera a ligação nascer (e a leva junto).
+      await tx.$executeRaw`select 1 from diario_cartoes where id in (${deId}, ${paraId}) order by id for share`;
+      const pontas = await tx.diarioCartao.findMany({
+        where: { quadroId, apagadoEm: null, id: { in: [deId, paraId] } },
+        select: { id: true, oculto: true },
+      });
+      if (pontas.length !== 2 || pontas.some((c) => !podeEditarCartao(acesso, q, c, comp))) throw new ErroDeUso("Cartão não encontrado.");
+      const total = await tx.diarioLigacao.count({ where: { quadroId, apagadoEm: null } });
+      if (total >= L.ligacoes) throw new ErroDeUso(`O quadro chegou a ${L.ligacoes} ligações.`);
+      await tx.diarioLigacao.createMany({ data: [{ id, quadroId, deId, paraId, autorId: acesso.userId, ...campos }], skipDuplicates: true });
     });
-    if (pontas.length !== 2 || pontas.some((c) => !podeEditarCartao(acesso, q, c, comp))) throw new ErroDeUso("Cartão não encontrado.");
-    const total = await prisma.diarioLigacao.count({ where: { quadroId, apagadoEm: null } });
-    if (total >= L.ligacoes) throw new ErroDeUso(`O quadro chegou a ${L.ligacoes} ligações.`);
-    await prisma.diarioLigacao.create({ data: { id, quadroId, deId, paraId, autorId: acesso.userId, ...lerLigacao(dados) } });
     await tocar(quadroId);
   });
 }
@@ -521,14 +532,22 @@ export async function apagarLigacaoQuadro(mesaId: string, quadroId: string, id: 
   return executar(async () => {
     const acesso = await autorizar(mesaId);
     const { q, comp } = await quadroEditavel(mesaId, quadroId, acesso);
-    const l = await prisma.diarioLigacao.findFirst({ where: { id, quadroId, apagadoEm: null } });
+    const l = await prisma.diarioLigacao.findFirst({ where: { id, quadroId } });
     if (!l || !podeEditarCartao(acesso, q, l, comp)) throw new ErroDeUso("Ligação não encontrada.");
+    // Outra pessoa já apagou: o resultado é o mesmo.
+    if (l.apagadoEm) return;
     await prisma.diarioLigacao.update({ where: { id }, data: { apagadoEm: new Date() } });
     await tocar(quadroId);
   });
 }
 
 // ─── Sincronia, lixeira e restaurar ────────────────────────────
+
+// Página pendurada por outra pessoa no mesmo instante (índice único do quadro).
+function jaNoQuadro(e: unknown): never {
+  if ((e as { code?: unknown })?.code === "P2002") throw new ErroDeUso("Esta página já está no quadro.");
+  throw e;
+}
 
 // O quadro, só pra ler (quem pode ver; o aviso e a lixeira não pedem poder editar).
 async function quadroLegivel(mesaId: string, quadroId: string, acesso: AcessoDiario) {
@@ -564,12 +583,35 @@ export async function listarLixeiraQuadro(mesaId: string, quadroId: string) {
 
 // Tira da lixeira (a lixeira e o Ctrl+Z). As ligações que caíram junto com o cartão voltam com ele.
 export async function restaurarCartoesQuadro(mesaId: string, quadroId: string, ids: string[], ligacaoIds: string[] = []) {
-  return executar<{ cartoes: CartaoDTO[]; ligacoes: LigacaoDTO[] }>(async () => {
+  return executar<{ cartoes: CartaoDTO[]; ligacoes: LigacaoDTO[]; repetidos: string[] }>(async () => {
     const acesso = await autorizar(mesaId);
     const { q, comp } = await quadroEditavel(mesaId, quadroId, acesso);
     if (!Array.isArray(ids) || ids.length > MAX_POR_CHAMADA) throw new ErroDeUso("Cartões demais de uma vez.");
     const alvo = await prisma.diarioCartao.findMany({ where: { quadroId, apagadoEm: { not: null }, id: { in: ids.filter((i) => typeof i === "string") } } });
-    const permitidos = alvo.filter((c) => podeRestaurarCartao(acesso, q, c, comp));
+    const restauraveis = alvo.filter((c) => podeRestaurarCartao(acesso, q, c, comp));
+
+    // Uma página só aparece uma vez no quadro: a que já voltou, ou foi pendurada de novo, fica na lixeira.
+    const paginasDe = (cs: typeof alvo) => cs.flatMap((c) => (c.tipo === "pagina" && c.refId ? [c.refId] : []));
+    const noQuadro = new Set(
+      (
+        await prisma.diarioCartao.findMany({
+          where: { quadroId, tipo: "pagina", apagadoEm: null, refId: { in: paginasDe(restauraveis) } },
+          select: { refId: true },
+        })
+      ).map((c) => c.refId as string),
+    );
+    const repetidos: string[] = [];
+    const permitidos = [...restauraveis]
+      .sort((a, b) => (b.apagadoEm as Date).getTime() - (a.apagadoEm as Date).getTime())
+      .filter((c) => {
+        if (c.tipo !== "pagina" || !c.refId) return true;
+        if (noQuadro.has(c.refId)) {
+          repetidos.push(c.id);
+          return false;
+        }
+        noQuadro.add(c.refId);
+        return true;
+      });
 
     const ativos = await prisma.diarioCartao.count({ where: { quadroId, apagadoEm: null } });
     if (ativos + permitidos.length > L.cartoes) throw new ErroDeUso(`O quadro chegou a ${L.cartoes} cartões. Apague alguns para restaurar.`);
@@ -577,7 +619,9 @@ export async function restaurarCartoesQuadro(mesaId: string, quadroId: string, i
     const apagadoEm = new Map(permitidos.map((c) => [c.id, (c.apagadoEm as Date).getTime()]));
     const idsPermitidos = permitidos.map((c) => c.id);
     if (idsPermitidos.length > 0) {
-      await prisma.diarioCartao.updateMany({ where: { id: { in: idsPermitidos } }, data: { apagadoEm: null, apagadoPor: null } });
+      await prisma.diarioCartao
+        .updateMany({ where: { id: { in: idsPermitidos } }, data: { apagadoEm: null, apagadoPor: null } })
+        .catch(jaNoQuadro);
     }
 
     // Ligações: as que caíram junto (mesmo instante) e as pedidas, desde que as duas pontas estejam no quadro.
@@ -606,7 +650,7 @@ export async function restaurarCartoesQuadro(mesaId: string, quadroId: string, i
       include: { votos: { select: { userId: true, valor: true } } },
     });
     const ligacoes = voltam.length ? await prisma.diarioLigacao.findMany({ where: { id: { in: voltam.map((l) => l.id) } } }) : [];
-    return { cartoes: cartoes.map((c) => dtoCartaoDe(c, acesso.userId)), ligacoes: ligacoes.map(dtoLigacaoDe) };
+    return { cartoes: cartoes.map((c) => dtoCartaoDe(c, acesso.userId)), ligacoes: ligacoes.map(dtoLigacaoDe), repetidos };
   });
 }
 
@@ -639,9 +683,7 @@ export async function promoverLigacaoParaFatoQuadro(mesaId: string, quadroId: st
   return executar<{ relacaoId: string; sincronizado: boolean }>(async () => {
     const acesso = await autorizar(mesaId);
     const { q, comp } = await quadroEditavel(mesaId, quadroId, acesso);
-    const l = await prisma.diarioLigacao.findFirst({
-      where: { id: idValido(ligacaoId), quadroId, apagadoEm: null },
-    });
+    const l = await prisma.diarioLigacao.findFirst({ where: { id: idValido(ligacaoId), quadroId } });
     if (!l || !podeEditarCartao(acesso, q, l, comp)) throw new ErroDeUso("Ligação não encontrada.");
 
     const pontas = await prisma.diarioCartao.findMany({
@@ -667,19 +709,16 @@ export async function promoverLigacaoParaFatoQuadro(mesaId: string, quadroId: st
         ],
       },
     });
-    let relacao = existentes.find((r) => chaveRelacao({ deId: r.deId, paraId: r.paraId, ida: r.verbo, volta: r.volta ?? voltaDe(r.verbo) }) === chave);
-    if (!relacao) {
-      relacao = await prisma.diarioRelacao.create({
-        data: {
-          mesaId,
-          deId: norm.deId,
-          paraId: norm.paraId,
-          verbo: norm.ida,
-          volta: norm.volta,
-          autorId: acesso.userId,
-        },
-      });
+    let relacao = existentes.find((r) => chaveRelacao({ deId: r.deId, paraId: r.paraId, ida: r.verbo, volta: r.volta ?? voltaDe(r.verbo) }) === chave) ?? null;
+    if (!relacao && !l.apagadoEm) {
+      const nova = { mesaId, deId: norm.deId, paraId: norm.paraId, verbo: norm.ida };
+      // Duas pessoas ao mesmo tempo: as duas ficam com a mesma relação.
+      await prisma.diarioRelacao.createMany({ data: [{ ...nova, volta: norm.volta, autorId: acesso.userId }], skipDuplicates: true });
+      relacao = await prisma.diarioRelacao.findFirst({ where: nova });
     }
+    if (!relacao) throw new ErroDeUso("Ligação não encontrada.");
+    // Outra pessoa já virou esta ligação em fato.
+    if (l.apagadoEm) return { relacaoId: relacao.id, sincronizado: q.sincronizar };
 
     if (q.sincronizar) {
       await prisma.$transaction([
@@ -776,7 +815,11 @@ export async function atualizarFatoQuadro(mesaId: string, quadroId: string, rela
   return executar(async () => {
     const acesso = await autorizar(mesaId);
     await quadroEditavel(mesaId, quadroId, acesso);
-    idValido(relacaoId);
+    const relacao = await prisma.diarioRelacao.findFirst({ where: { id: idValido(relacaoId), mesaId }, select: { deId: true, paraId: true } });
+    const legiveis = relacao
+      ? await prisma.diarioFicha.count({ where: { mesaId, id: { in: [relacao.deId, relacao.paraId] }, ...filtroLeituraDiario(acesso) } })
+      : 0;
+    if (legiveis < 2) throw new ErroDeUso("Relação não encontrada.");
 
     const update: Prisma.DiarioQuadroFatoUpdateInput = {};
     if (dados.pontoDe !== undefined) {

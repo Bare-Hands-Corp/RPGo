@@ -4,7 +4,6 @@
 // pelos campos do modelo e coleções (filtros salvos com nome).
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
 import { textoPuroRico } from "@/lib/descricao-rica";
 import { contagens, filtrar, indexar, type Filtros } from "@/lib/diario/colecoes";
 import type { Campo } from "@/lib/diario/modelos";
@@ -23,10 +22,8 @@ const chaveFiltros = (f: Filtros) =>
   );
 
 export function Galeria() {
-  const { mesaId, categorias, paginas, relacoes, colecoes, acesso, acao, abrir, pagina, editarModelo } = useWiki();
-  const pathname = usePathname();
-  const busca = useSearchParams();
-  const catId = busca.get("categoria");
+  const { mesaId, categorias, paginas, relacoes, colecoes, acesso, acao, abrir, pagina, editarModelo, endereco } = useWiki();
+  const catId = endereco.busca.get("categoria");
   const cat = categorias.find((c) => c.id === catId) ?? null;
 
   const [filtros, setFiltros] = useState<Filtros>({});
@@ -37,10 +34,7 @@ export function Galeria() {
   const escolherCategoria = (id: string | null, f: Filtros = {}) => {
     setFiltros(f);
     setPainel(false);
-    const q = new URLSearchParams(busca.toString());
-    if (id) q.set("categoria", id);
-    else q.delete("categoria");
-    window.history.replaceState(null, "", q.toString() ? `${pathname}?${q}` : pathname);
+    endereco.ir((q) => (id ? q.set("categoria", id) : q.delete("categoria")), true);
   };
 
   const indice = useMemo(() => indexar(paginas.map(paraFiltro), cat?.campos ?? [], relacoes), [paginas, cat, relacoes]);

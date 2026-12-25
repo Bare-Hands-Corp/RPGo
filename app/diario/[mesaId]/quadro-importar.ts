@@ -21,6 +21,8 @@ import {
   type PreparoImportacaoDTO,
   type ResultadoImportacaoDTO,
 } from "@/lib/diario-quadro-tipos";
+import { classificarFatosLocaisParaWiki } from "@/lib/diario/quadro-sinc";
+import { voltaDe } from "@/lib/diario/relacoes";
 import { publicarFichaDiario, publicarNotaDiario } from "./actions";
 
 const executar = <T extends object = object>(corpo: () => Promise<T | void>) => executarEm("diario-quadro-importar", corpo);
@@ -32,6 +34,12 @@ async function autorizar(mesaId: string): Promise<AcessoDiario> {
   if (!acesso) throw new ErroDeUso("Você não participa desta mesa.");
   return acesso;
 }
+
+// Página pendurada por outra pessoa no mesmo instante (índice único do quadro).
+const jaPendurada = (mensagem: string) => (e: unknown): never => {
+  if ((e as { code?: unknown })?.code === "P2002") throw new ErroDeUso(mensagem);
+  throw e;
+};
 
 async function quadroDe(mesaId: string, quadroId: string, acesso: AcessoDiario) {
   const q = await prisma.diarioQuadro.findFirst({ where: { id: quadroId, mesaId }, include: { acessos: { where: { userId: acesso.userId } } } });
@@ -73,14 +81,17 @@ async function analisar(mesaId: string, acesso: AcessoDiario, origemId: string, 
     prisma.diarioNota.findMany({ where: { mesaId, id: { in: refs("nota") } } }),
     prisma.sessao.findMany({ where: { mesaId, id: { in: refs("sessao") } }, select: { id: true } }),
     prisma.diarioCartao.findMany({
-      where: { quadroId: destino.id, apagadoEm: null, oculto: false, refId: { in: selecionados.flatMap((c) => (c.refId ? [c.refId] : [])) } },
-      select: { id: true, tipo: true, refId: true },
+      where: { quadroId: destino.id, apagadoEm: null, refId: { in: selecionados.flatMap((c) => (c.refId ? [c.refId] : [])) } },
+      select: { id: true, tipo: true, refId: true, oculto: true },
     }),
   ]);
   const fichaPorId = new Map(fichas.map((f) => [f.id, f]));
   const notaPorId = new Map(notas.filter((n) => podeLerDiario(acesso, n)).map((n) => [n.id, n]));
   const sessaoOk = new Set(sessoes.map((s) => s.id));
-  const existente = new Map(jaLa.map((c) => [`${c.tipo}:${c.refId}`, c.id]));
+  const visiveisLa = jaLa.filter((c) => acesso.narrador || !c.oculto);
+  const existente = new Map(visiveisLa.map((c) => [`${c.tipo}:${c.refId}`, c.id]));
+  // Página que o narrador escondeu no quadro da mesa: não entra de novo.
+  const escondidas = new Set(jaLa.filter((c) => c.tipo === "pagina" && !visiveisLa.includes(c)).map((c) => c.refId));
 
   const a: Analise = { destinoId: destino.id, selecionados, comuns: [], reutilizados: new Map(), ocultos: new Set(), inacessiveis: [], privados: [], nomesReutilizados: [] };
   for (const c of selecionados) {
@@ -99,7 +110,7 @@ async function analisar(mesaId: string, acesso: AcessoDiario, origemId: string, 
       (sessaoOk.has(c.refId) ? a.comuns : a.inacessiveis).push(c);
     } else if (c.tipo === "pagina") {
       const f = fichaPorId.get(c.refId);
-      if (!f) a.inacessiveis.push(c);
+      if (!f || escondidas.has(c.refId)) a.inacessiveis.push(c);
       else if (f.visibilidade === "publica") a.comuns.push(c);
       else if (f.visibilidade === "oculta") {
         a.comuns.push(c);
@@ -216,6 +227,18 @@ export async function importarParaQuadroDaMesa(mesaId: string, quadroId: string,
     // 3. Ligações: as que unem dois cartões que foram (ou que já estavam lá). As pontas viram os cartões do destino.
     const destinoDe = (id: string) => novoId.get(id) ?? a.reutilizados.get(id);
     const ligOrigem = await prisma.diarioLigacao.findMany({ where: { quadroId, apagadoEm: null } });
+    // Com a wiki sincronizada, o fato já aparece no quadro da mesa sozinho.
+    const { sincronizar } = await prisma.diarioQuadro.findUniqueOrThrow({ where: { id: destinoId }, select: { sincronizar: true } });
+    const paginaDe = new Map(a.selecionados.flatMap((c) => (c.tipo === "pagina" && c.refId ? [[c.id, c.refId] as const] : [])));
+    const fatosDaWiki = new Set(
+      sincronizar && ligOrigem.some((l) => l.tipo === "fato")
+        ? classificarFatosLocaisParaWiki(
+            ligOrigem,
+            paginaDe,
+            (await prisma.diarioRelacao.findMany({ where: { mesaId } })).map((r) => ({ id: r.id, deId: r.deId, paraId: r.paraId, ida: r.verbo, volta: r.volta ?? voltaDe(r.verbo) })),
+          ).jaExistemIds
+        : [],
+    );
     const jaLigados = new Set(
       (await prisma.diarioLigacao.findMany({ where: { quadroId: destinoId, apagadoEm: null }, select: { deId: true, paraId: true } })).map((l) => `${l.deId}>${l.paraId}`),
     );
@@ -224,21 +247,41 @@ export async function importarParaQuadroDaMesa(mesaId: string, quadroId: string,
     for (const l of ligOrigem) {
       const de = destinoDe(l.deId);
       const para = destinoDe(l.paraId);
-      if (!de || !para || de === para) continue;
+      if (!de || !para || de === para || fatosDaWiki.has(l.id)) continue;
       // Entre dois cartões que já existiam no destino só vale se a pessoa não ligou antes.
       const chave = `${de}>${para}`;
       if (jaLigados.has(chave) || vistos.has(chave)) continue;
       vistos.add(chave);
-      ligacoes.push({ id: crypto.randomUUID(), quadroId: destinoId, deId: de, paraId: para, autorId: acesso.userId, rotulo: l.rotulo, cor: l.cor, traco: l.traco, seta: l.seta });
+      ligacoes.push({
+        id: crypto.randomUUID(),
+        quadroId: destinoId,
+        deId: de,
+        paraId: para,
+        autorId: acesso.userId,
+        rotulo: l.rotulo,
+        cor: l.cor,
+        traco: l.traco,
+        seta: l.seta,
+        tipo: l.tipo,
+        status: l.status,
+        direcao: l.direcao,
+        volta: l.volta,
+        pontoDe: l.pontoDe,
+        pontoPara: l.pontoPara,
+        rotuloDx: l.rotuloDx,
+        rotuloDy: l.rotuloDy,
+      });
     }
     const totalLig = await prisma.diarioLigacao.count({ where: { quadroId: destinoId, apagadoEm: null } });
     if (totalLig + ligacoes.length > L.ligacoes) throw new ErroDeUso(`O quadro da mesa chegaria a mais de ${L.ligacoes} ligações.`);
 
-    await prisma.$transaction([
-      prisma.diarioCartao.createMany({ data: cartoes }),
-      prisma.diarioLigacao.createMany({ data: ligacoes }),
-      prisma.diarioQuadro.update({ where: { id: destinoId }, data: { atualizadoEm: new Date() } }),
-    ]);
+    await prisma
+      .$transaction([
+        prisma.diarioCartao.createMany({ data: cartoes }),
+        prisma.diarioLigacao.createMany({ data: ligacoes }),
+        prisma.diarioQuadro.update({ where: { id: destinoId }, data: { atualizadoEm: new Date() } }),
+      ])
+      .catch(jaPendurada("Uma dessas páginas acabou de entrar no quadro da mesa. Envie de novo."));
     after(() => avisarQuadro(destinoId));
     revalidatePath(`/diario/${mesaId}`);
     return { resultado: { destinoId, criados: cartoes.length, reutilizados: a.reutilizados.size, ligacoes: ligacoes.length, publicados, deixadosDeFora: deixados } };
@@ -253,6 +296,9 @@ export async function adicionarPaginaAoQuadro(mesaId: string, quadroId: string, 
     if (!podeEditarQuadro(acesso, q, comp)) throw new ErroDeUso("Você não pode editar este quadro.");
     const f = await prisma.diarioFicha.findFirst({ where: { id: fichaId, mesaId, ...filtroLeituraDiario(acesso) }, select: { id: true } });
     if (!f) throw new ErroDeUso("Página não encontrada.");
+    const JA_ESTA = "Esta página já está neste quadro.";
+    const igual = await prisma.diarioCartao.findFirst({ where: { quadroId, tipo: "pagina", refId: f.id, apagadoEm: null }, select: { id: true } });
+    if (igual) throw new ErroDeUso(JA_ESTA);
     const ativos = await prisma.diarioCartao.count({ where: { quadroId, apagadoEm: null } });
     if (ativos >= L.cartoes) throw new ErroDeUso(`O quadro chegou a ${L.cartoes} cartões.`);
 
@@ -262,9 +308,11 @@ export async function adicionarPaginaAoQuadro(mesaId: string, quadroId: string, 
     const sessao =
       (await prisma.sessao.findFirst({ where: { mesaId, encerradaEm: null }, select: { id: true } })) ??
       (await prisma.sessao.findFirst({ where: { mesaId }, orderBy: { iniciadaEm: "desc" }, select: { id: true } }));
-    await prisma.diarioCartao.create({
-      data: { id: crypto.randomUUID(), quadroId, autorId: acesso.userId, tipo: "pagina", x: d.x, y: d.y, largura: t.largura, altura: t.altura, refId: f.id, sessaoId: sessao?.id ?? null },
-    });
+    await prisma.diarioCartao
+      .create({
+        data: { id: crypto.randomUUID(), quadroId, autorId: acesso.userId, tipo: "pagina", x: d.x, y: d.y, largura: t.largura, altura: t.altura, refId: f.id, sessaoId: sessao?.id ?? null },
+      })
+      .catch(jaPendurada(JA_ESTA));
     await prisma.diarioQuadro.update({ where: { id: quadroId }, data: { atualizadoEm: new Date() } });
     after(() => avisarQuadro(quadroId));
     revalidatePath(`/diario/${mesaId}`);

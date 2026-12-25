@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
-import { exigir, type Resultado } from "@/lib/acoes";
+import { erroLegivel, exigir, type Resultado } from "@/lib/acoes";
 import { buscarPaginas } from "@/lib/diario/paginas";
 import { montarConfigMencao, montarInfoMencao } from "@/lib/diario-mencao";
 import { naWiki } from "@/lib/diario/paginas";
@@ -16,6 +16,7 @@ import { BotaoVoltar } from "@/components/botao-voltar";
 import { CtxWiki, SEM_CATEGORIA, useWiki, type Wiki } from "./contexto";
 import { Cronica } from "./cronica";
 import { EditorModelo } from "./editor-modelo";
+import { useEnderecoDaWiki } from "./endereco";
 import { Galeria } from "./galeria";
 import { PaginaView } from "./pagina";
 import { Preferencias } from "./preferencias";
@@ -36,8 +37,8 @@ export function WikiApp({
   paginaInicial?: string | null;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const busca = useSearchParams();
+  const endereco = useEnderecoDaWiki(dados);
+  const { busca, ir: irPara } = endereco;
   const [abertaLocal, setAbertaLocal] = useState<string | null>(paginaInicial);
   const [naLinhaLocal, setNaLinhaLocal] = useState(abaInicial === "linha");
 
@@ -76,7 +77,7 @@ export function WikiApp({
     return () => window.clearTimeout(t);
   }, [aguardandoId]);
 
-  const wiki = useMemo<Wiki>(() => {
+  const wiki = useMemo<Omit<Wiki, "endereco">>(() => {
     const acesso = previaJogador
       ? { userId: "__previa__", narrador: false }
       : { userId: dados.meuId, narrador: dados.ehNarrador };
@@ -89,15 +90,13 @@ export function WikiApp({
       : relacoesLocais;
     const porId = new Map(paginasVisiveis.map((p) => [p.id, p]));
     const catPorId = new Map(dados.categorias.map((c) => [c.id, c]));
-    // Só o endereço muda: os dados já estão aqui, então sem ida ao servidor
-    // (o Next sincroniza pushState com useSearchParams; o voltar funciona).
+    // Só o endereço muda: os dados já estão aqui.
     const ir = (mudar: (q: URLSearchParams) => void) => {
       if (embutido) return;
-      const q = new URLSearchParams(window.location.search);
-      q.delete("item");
-      mudar(q);
-      const s = q.toString();
-      window.history.pushState(null, "", s ? `${pathname}?${s}` : pathname);
+      irPara((q) => {
+        q.delete("item");
+        mudar(q);
+      });
       window.scrollTo({ top: 0 });
     };
     const abrir = (id: string | null) => {
@@ -124,7 +123,7 @@ export function WikiApp({
       });
     };
     const avisar = (erro: string) =>
-      void Swal.fire({ icon: "error", title: "Erro", text: erro, background: "var(--bg-card)", color: "var(--text-main)" });
+      void Swal.fire({ icon: "error", title: "Erro", text: erroLegivel(erro), background: "var(--bg-card)", color: "var(--text-main)" });
     const acao = async <T extends object>(r: Promise<Resultado<T>>, falha = "Não deu certo.") => {
       try {
         const res = exigir(await r);
@@ -167,7 +166,9 @@ export function WikiApp({
       avisar,
       rico: { contexto, cfg: montarConfigMencao(paginasVisiveis, dados.sessoes, dados.calendario) },
     };
-  }, [dados, relacoesLocais, mesaId, pathname, router, setModelo, previaJogador]);
+  }, [dados, relacoesLocais, mesaId, irPara, router, setModelo, previaJogador]);
+
+  const valor = useMemo<Wiki>(() => ({ ...wiki, endereco }), [wiki, endereco]);
 
   const aberta = abertaId ? wiki.pagina(abertaId) : undefined;
   const mudarAba = (linha: boolean) => {
@@ -176,17 +177,16 @@ export function WikiApp({
       setNaLinhaLocal(linha);
       return;
     }
-    const q = new URLSearchParams(window.location.search);
-    q.delete("pagina");
-    q.delete("item");
-    if (linha) q.set("aba", "linha");
-    else q.delete("aba");
-    const s = q.toString();
-    window.history.pushState(null, "", s ? `${pathname}?${s}` : pathname);
+    irPara((q) => {
+      q.delete("pagina");
+      q.delete("item");
+      if (linha) q.set("aba", "linha");
+      else q.delete("aba");
+    });
   };
 
   return (
-    <CtxWiki.Provider value={wiki}>
+    <CtxWiki.Provider value={valor}>
       <div className={`wv${embutido ? " wv--embutido" : ""}`}>
         {!embutido ? (
           <>
@@ -302,10 +302,7 @@ export function WikiApp({
               setModelo(null);
               // Categoria nova (ou apagada): a galeria passa a mostrá-la (ou tudo).
               if (modelo.id && id) return;
-              const q = new URLSearchParams(window.location.search);
-              if (id) q.set("categoria", id);
-              else q.delete("categoria");
-              window.history.replaceState(null, "", `${pathname}?${q}`);
+              irPara((q) => (id ? q.set("categoria", id) : q.delete("categoria")), true);
             }}
           />
         )}

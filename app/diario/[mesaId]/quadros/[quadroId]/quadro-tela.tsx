@@ -43,7 +43,6 @@ import { descendentes, paisDosGrupos, type Caixa } from "@/lib/diario/grupos";
 import { alfinetesDoMapa, geometriaFundoLegado, mapaSobPonto } from "@/lib/diario/quadro-mapas";
 import { cartaoPassaFiltros, corMinimapaPorTipo, extensaoDias, pontasSoltas, type FiltrosQuadro } from "@/lib/diario/quadro-modos";
 import { vizinhosFaltantes } from "@/lib/diario/quadro-sinc";
-import { exportarQuadroPDF, exportarQuadroPNG } from "./quadro-exportar";
 import type { QuadroAbertoDTO } from "@/lib/diario-quadros";
 import { BotaoVoltar } from "@/components/botao-voltar";
 import { ThemeButton } from "@/components/temas/theme-button";
@@ -207,8 +206,11 @@ function mesclarNo(ns: NoCartao[], c: CartaoDTO, podeEditar: boolean, selecionar
   const i = ns.findIndex((n) => n.id === c.id);
   if (i < 0) return [...ns, { ...noDe(c, podeEditar), selected: selecionar }];
   const n = ns[i];
-  // Quem está arrastando o cartão agora vence: a posição dele chega ao soltar.
-  if (n.dragging) return ns;
+  // Quem está arrastando o cartão agora vence na posição; o resto (texto, cor, voto) entra.
+  if (n.dragging) {
+    const { type, data } = noDe(c, podeEditar);
+    return ns.map((x, k) => (k === i ? ({ ...n, type, data } as NoCartao) : x));
+  }
   const novo: NoCartao = { ...noDe(c, podeEditar), selected: n.selected, ...(n.width !== undefined ? { width: c.largura, height: c.altura } : {}) };
   return ns.map((x, k) => (k === i ? novo : x));
 }
@@ -221,6 +223,33 @@ function mesclarAresta(es: ArestaLigacao[], l: LigacaoDTO): ArestaLigacao[] {
 
 const uniaoPorId = <T extends { id: string }>(atual: Map<string, T>, novos: T[]): Map<string, T> =>
   novos.length === 0 ? atual : new Map([...atual, ...novos.map((x): [string, T] => [x.id, x])]);
+
+// Espera a rede voltar, ou o tempo da próxima tentativa.
+const esperarRede = (ms: number) =>
+  new Promise<void>((pronto) => {
+    const fim = () => {
+      window.clearTimeout(t);
+      window.removeEventListener("online", fim);
+      pronto();
+    };
+    const t = window.setTimeout(fim, ms);
+    window.addEventListener("online", fim);
+  });
+
+// Repete a escrita enquanto a falha for de rede (o fetch lança TypeError).
+async function insistir<T>(fn: () => Promise<T>, aoMudarRede: (sem: boolean) => void): Promise<T> {
+  for (let vez = 0; ; vez++) {
+    try {
+      const r = await fn();
+      aoMudarRede(false);
+      return r;
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      aoMudarRede(true);
+      await esperarRede(Math.min(15_000, 1000 * 2 ** vez));
+    }
+  }
+}
 
 // O mapa de fundo entra na lista de nós só na hora de desenhar (nunca no estado nem no que se grava).
 const ID_MAPA = "__mapa__";
@@ -338,13 +367,17 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
   const pendentes = useRef(0);
   const adiado = useRef(false);
   const sincronizarRef = useRef<() => void>(() => {});
+  const [semRede, setSemRede] = useState(false);
   const enfileirar = useCallback((fn: () => Promise<Resultado<object>>) => {
     pendentes.current++;
     fila.current = fila.current.then(async () => {
       try {
-        exigir(await fn());
-      } catch (e) {
-        avisar(e instanceof Error ? e.message : "Não foi possível salvar. Recarregue o quadro.");
+        const r = await insistir(fn, setSemRede);
+        if (r.ok) exigir(r);
+        else avisar(r.erro);
+      } catch {
+        setSemRede(false);
+        avisar("Não foi possível salvar. Recarregue o quadro.");
       } finally {
         pendentes.current--;
         if (pendentes.current === 0 && adiado.current) {
@@ -355,6 +388,14 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
     });
   }, []);
 
+  // Fechar a página sem rede perderia o que está na fila: o navegador pergunta antes.
+  useEffect(() => {
+    if (!semRede) return;
+    const segurar = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", segurar);
+    return () => window.removeEventListener("beforeunload", segurar);
+  }, [semRede]);
+
   const persistirMudancas = useCallback(
     (m: MudancaCartao[]) => {
       if (m.length > 0) enfileirar(() => atualizarCartoesQuadro(mesaId, quadro.id, m));
@@ -362,7 +403,7 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
     [enfileirar, mesaId, quadro.id],
   );
 
-  // Cartões mexidos aqui há pouco: a sincronia não os troca pelo que chegou dos outros.
+  // Quando cada coisa foi mexida aqui: uma leitura mais velha que isso não a troca.
   const recentes = useRef(new Map<string, number>());
   const marcar = useCallback((ids: string[]) => {
     const t = Date.now();
@@ -451,31 +492,46 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
     [marcar, enfileirar, mesaId, quadro.id],
   );
 
+  // Cartão que não entrou no quadro (a página já estava lá): sai só da tela.
+  const tirarRepetidos = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      const s = new Set(ids);
+      setNos((ns) => ns.filter((n) => !s.has(n.id)));
+      setArestas((es) => es.filter((e) => !s.has(e.source) && !s.has(e.target)));
+      notificar("Esta página já está no quadro.");
+      adiado.current = true;
+    },
+    [notificar],
+  );
+
   const restaurarLocal = useCallback(
     (snap: Snapshot) => {
       incluirLocal(snap.cartoes, snap.ligacoes, false);
-      enfileirar(() =>
-        restaurarCartoesQuadro(
+      enfileirar(async () => {
+        const r = await restaurarCartoesQuadro(
           mesaId,
           quadro.id,
           snap.cartoes.map((c) => c.id),
           snap.ligacoes.map((l) => l.id),
-        ),
-      );
+        );
+        if (r.ok) tirarRepetidos(r.repetidos);
+        return r;
+      });
     },
-    [incluirLocal, enfileirar, mesaId, quadro.id],
+    [incluirLocal, enfileirar, tirarRepetidos, mesaId, quadro.id],
   );
 
   // ─── Tempo real: o que chega dos outros ──────────────────────────────────
+  // `inicio`: quando a leitura começou. Devolve true se deixou de fora algo mexido aqui depois disso.
   const aplicarRemoto = useCallback(
-    (m: MudancasQuadroDTO) => {
+    (m: MudancasQuadroDTO, inicio: number): boolean => {
       if (m.paginas.length + m.notas.length + m.sessoes.length > 0) {
         setRefs((r) => ({ paginas: uniaoPorId(r.paginas, m.paginas), notas: uniaoPorId(r.notas, m.notas), sessoes: uniaoPorId(r.sessoes, m.sessoes) }));
       }
       setFundo((f) => (f?.url === m.fundo?.url && f?.largura === m.fundo?.largura && f?.altura === m.fundo?.altura ? f : m.fundo));
       if (m.sincronizar !== undefined) setSincronizado(m.sincronizar);
-      const limite = Date.now() - 2500;
-      const recente = (id: string) => (recentes.current.get(id) ?? 0) > limite;
+      const recente = (id: string) => (recentes.current.get(id) ?? 0) >= inicio;
       if (m.fatos !== undefined) {
         const fatosRemotos = m.fatos;
         setFatos((atuais) => {
@@ -502,6 +558,13 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
           return r;
         });
       }
+      return (
+        novos.length < m.cartoes.length ||
+        sumiram.size < m.removidos.length ||
+        ligsNovas.length < m.ligacoes.length ||
+        ligsSumiram.size < m.ligacoesRemovidas.length ||
+        [...recentes.current.keys()].some((id) => id.startsWith("fato:") && recente(id))
+      );
     },
     [podeEditar],
   );
@@ -525,9 +588,12 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
         repetir.current = false;
         // Uma folga de 2 s: reentregar o mesmo cartão não faz mal, perder um faz.
         const desde = new Date(new Date(ultimaLeitura.current).getTime() - 2000).toISOString();
+        const inicio = Date.now();
         const r = exigir(await lerMudancasQuadro(mesaId, quadro.id, desde));
-        aplicarRemoto(r.mudancas);
-        ultimaLeitura.current = r.mudancas.agora;
+        // O que ficou de fora volta na próxima leitura, depois de a nossa escrita chegar ao servidor.
+        if (!aplicarRemoto(r.mudancas, inicio)) ultimaLeitura.current = r.mudancas.agora;
+        else if (pendentes.current > 0) adiado.current = true;
+        else repetir.current = true;
       } while (repetir.current);
     } catch {
       /* sem rede: o próximo aviso, ou voltar pra aba, tenta de novo */
@@ -673,7 +739,12 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
       }
       setCamada(null);
       incluirLocal(cs, ligacoes, true);
-      enfileirar(() => criarCartoesQuadro(mesaId, quadro.id, cs.map(paraNovo)));
+      enfileirar(async () => {
+        const r = await criarCartoesQuadro(mesaId, quadro.id, cs.map(paraNovo));
+        const ja = r.ok ? (r.jaExistentes ?? {}) : {};
+        tirarRepetidos(cs.filter((c) => c.tipo === "pagina" && c.refId && ja[c.refId]).map((c) => c.id));
+        return r;
+      });
       for (const l of ligacoes)
         enfileirar(() =>
           criarLigacaoQuadro(mesaId, quadro.id, l.id, l.deId, l.paraId, {
@@ -694,7 +765,7 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
       const snap: Snapshot = { cartoes: cs, ligacoes };
       registrar({ desfazer: () => excluirLocal(cs.map((c) => c.id)), refazer: () => restaurarLocal(snap) });
     },
-    [podeEditar, nos.length, incluirLocal, enfileirar, mesaId, quadro.id, registrar, excluirLocal, restaurarLocal],
+    [podeEditar, nos.length, incluirLocal, enfileirar, tirarRepetidos, mesaId, quadro.id, registrar, excluirLocal, restaurarLocal],
   );
 
   const criarTexto = useCallback(
@@ -747,7 +818,9 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
 
   const enviarArquivos = useCallback(
     async (arquivos: File[], onde: { x: number; y: number } | null = null) => {
-      for (const f of arquivos.filter((a) => a.type.startsWith("image/"))) {
+      const imagens = arquivos.filter((a) => a.type.startsWith("image/"));
+      if (imagens.length < arquivos.length) avisar("Só dá para enviar imagens.");
+      for (const f of imagens) {
         setEnviando((n) => n + 1);
         try {
           criarImagemPorUrl(await enviarImagem(mesaId, meuId, f), onde);
@@ -819,6 +892,8 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
   const votarTeoria = useCallback(
     (id: string, valor: ValorVoto) => {
       if (!podeEditar) return;
+      marcar([id]);
+      const votado = rf.getNode(id)?.data.cartao.votos?.meuVoto !== valor;
       setNos((ns) =>
         ns.map((n) => {
           if (n.id !== id) return n;
@@ -826,7 +901,7 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
         }),
       );
       enfileirar(async () => {
-        const res = await alternarVotoCartaoQuadro(mesaId, quadro.id, id, valor);
+        const res = await alternarVotoCartaoQuadro(mesaId, quadro.id, id, valor, votado);
         if (res.ok && res.votos) {
           const votos = res.votos;
           setNos((ns) => ns.map((n) => (n.id === id ? { ...n, data: { cartao: { ...n.data.cartao, votos } } } : n)));
@@ -834,7 +909,7 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
         return res;
       });
     },
-    [podeEditar, enfileirar, mesaId, quadro.id],
+    [podeEditar, rf, marcar, enfileirar, mesaId, quadro.id],
   );
 
   const tirarSnapshot = useCallback(
@@ -1636,6 +1711,32 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
     }
   }, [fundo, mesaId, quadro.id]);
 
+  // O quadro inteiro como imagem: todos os cartões entram no desenho e a seleção sai dele.
+  const [exportando, setExportando] = useState(false);
+  const exportar = useCallback(
+    async (destino: "png" | "pdf") => {
+      const raiz = area.current;
+      const visiveis = rf.getNodes().filter((n) => !n.hidden);
+      if (!raiz || visiveis.length === 0) return notificar("O quadro está vazio.");
+      setNos((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+      setArestas((es) => es.map((e) => (e.selected ? { ...e, selected: false } : e)));
+      setExportando(true);
+      try {
+        const { baixarImagem, imprimirImagem, quadroComoImagem } = await import("./quadro-exportar");
+        const b = rf.getNodesBounds(visiveis);
+        const imagem = await quadroComoImagem(raiz, { x: b.x, y: b.y, largura: b.width, altura: b.height });
+        if (destino === "png") baixarImagem(imagem, quadro.nome);
+        else await imprimirImagem(imagem);
+      } catch (e) {
+        console.error(e);
+        avisar("Não foi possível gerar a imagem do quadro.");
+      } finally {
+        setExportando(false);
+      }
+    },
+    [rf, notificar, quadro.nome],
+  );
+
   // Toque longo (celular): abre o menu do que está sob o dedo. O mouse não usa: clique e arrasto já fazem tudo.
   const menuAbertoEm = useRef(0);
   const toqueLongo = useRef<{ timer: number; x: number; y: number } | null>(null);
@@ -1825,7 +1926,7 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
-          onlyRenderVisibleElements
+          onlyRenderVisibleElements={!exportando}
           fitView
           fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
           minZoom={0.1}
@@ -1899,14 +2000,8 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
         aoConverterFundo={() => void converterFundoEmMapa()}
         aoTirarMapa={() => void tirarMapa()}
         enviandoMapa={enviandoMapa}
-        aoExportarPNG={() =>
-          exportarQuadroPNG(
-            quadro.nome,
-            nos.filter((n) => !n.hidden).map((n) => ({ cartao: n.data.cartao, rotulo: rotuloDoCartao(n.data.cartao) })),
-            arestasComFatos.map((e) => e.data!.ligacao),
-          )
-        }
-        aoExportarPDF={exportarQuadroPDF}
+        aoExportarPNG={() => void exportar("png")}
+        aoExportarPDF={() => void exportar("pdf")}
       />
       <div className="qt-direita">
         <ThemeButton title="Trocar tema" />
@@ -2035,6 +2130,12 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
         </div>
       )}
 
+      {exportando && (
+        <div className="qt-aviso" role="status">
+          <i className="fas fa-spinner fa-spin" aria-hidden /> Gerando a imagem…
+        </div>
+      )}
+
       {buscando && (
         <BuscaPagina
           paginas={conteudo.paginas}
@@ -2044,6 +2145,11 @@ function Canvas({ mesaId, quadro, conteudo }: { mesaId: string; quadro: QuadroAb
             criarReferencia({ tipo: "pagina", refId: id });
           }}
         />
+      )}
+      {semRede && (
+        <div className="qt-toast qt-toast--rede" role="status">
+          <i className="fas fa-plug-circle-xmark" aria-hidden /> Sem conexão. O que você fizer é salvo quando ela voltar.
+        </div>
       )}
       {toast && (
         <div className="qt-toast" role="status" aria-live="polite">

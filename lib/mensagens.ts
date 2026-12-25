@@ -55,8 +55,18 @@ export async function listarMensagensSessao(
 ): Promise<MensagemSerializada[]> {
   const lista = await prisma.mensagem.findMany({
     where: { sessionId: opcoes.comPrivadas ? { in: [sessionId, `${sessionId}:narrador`] } : sessionId },
-    orderBy: { timestamp: "desc" },
+    orderBy: [{ timestamp: "desc" }, { id: "desc" }],
     take: 200,
   });
-  return lista.reverse().map(serializarMensagem);
+  const mensagens = lista.reverse().map(serializarMensagem);
+  return opcoes.comPrivadas ? mensagens : mensagens.map(semCdOculta);
+}
+
+// Pedidos antigos guardavam a CD escondida na própria mensagem: o jogador não a recebe.
+function semCdOculta(m: MensagemSerializada): MensagemSerializada {
+  const d = m.detalhes as { ocultarCd?: boolean; cdInterna?: unknown } | null;
+  if (m.tipo !== "teste" || !d || d.ocultarCd !== true || d.cdInterna === undefined) return m;
+  const resto = { ...d };
+  delete resto.cdInterna;
+  return { ...m, detalhes: resto };
 }

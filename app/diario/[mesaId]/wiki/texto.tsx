@@ -22,6 +22,7 @@ export function EditorWiki({
   placeholder,
   rotuloSalvar,
   nota,
+  aviso,
   semPagina,
   aoSalvar,
   aoCancelar,
@@ -30,6 +31,7 @@ export function EditorWiki({
   placeholder: string;
   rotuloSalvar: string;
   nota?: string;
+  aviso?: string;
   // A página que está sendo escrita não aparece no próprio @.
   semPagina?: string;
   aoSalvar: (texto: string) => Promise<boolean>;
@@ -60,6 +62,11 @@ export function EditorWiki({
         enviarImagem={(arquivo) => enviarImagem(mesaId, acesso.userId, arquivo)}
         aoOcupar={setEnviando}
       />
+      {aviso && (
+        <p className="wv-editor-aviso" role="status">
+          <i className="fas fa-triangle-exclamation" /> {aviso}
+        </p>
+      )}
       <div className="wv-editor-pe">
         {nota && <small>{nota}</small>}
         <span className="wv-espaco" />
@@ -83,30 +90,34 @@ export function EditorWiki({
   );
 }
 
-// Remonta quando a página muda no servidor (key em pagina.tsx); até lá, mostra o texto salvo.
+// O editor aberto não perde o que foi escrito quando a página muda no servidor.
 export function TextoPagina({ p, editavel }: { p: PaginaDTO; editavel: boolean }) {
   const { mesaId, acao, rico } = useWiki();
-  const [editando, setEditando] = useState(false);
-  const [salvo, setSalvo] = useState<string | null>(null);
-  useEffect(() => {
-    setSalvo(null);
-  }, [p.resumo]);
-  const atual = salvo ?? p.resumo;
+  // O texto de quando o editor abriu (null = fechado).
+  const [partida, setPartida] = useState<string | null>(null);
+  // O texto salvo, até a página voltar do servidor.
+  const [salvo, setSalvo] = useState<{ texto: string; em: string } | null>(null);
+  const atual = salvo?.em === p.atualizadaEm ? salvo.texto : p.resumo;
 
-  if (editando)
+  if (partida !== null)
     return (
       <EditorWiki
-        inicial={atual}
+        inicial={partida}
+        aviso={
+          atual !== partida
+            ? `Alguém mudou este texto enquanto você escrevia.${p.visibilidade === "publica" ? " Se você salvar, a outra versão fica no histórico." : ""}`
+            : undefined
+        }
         placeholder={`O que a mesa sabe sobre ${p.nome}? Use @ para citar outras páginas.`}
         rotuloSalvar="Salvar texto"
         nota="Cada edição fica no histórico."
         semPagina={p.id}
-        aoCancelar={() => setEditando(false)}
+        aoCancelar={() => setPartida(null)}
         aoSalvar={async (texto) => {
           const ok = !!(await acao(salvarTextoWiki(mesaId, p.id, texto)));
           if (ok) {
-            setSalvo(texto.trim());
-            setEditando(false);
+            setSalvo({ texto: texto.trim(), em: p.atualizadaEm });
+            setPartida(null);
           }
           return ok;
         }}
@@ -121,7 +132,7 @@ export function TextoPagina({ p, editavel }: { p: PaginaDTO; editavel: boolean }
         <p className="wv-vazio">Ninguém escreveu sobre {p.nome} ainda.</p>
       )}
       {editavel && (
-        <button type="button" className="wv-btn-texto" onClick={() => setEditando(true)}>
+        <button type="button" className="wv-btn-texto" onClick={() => setPartida(atual)}>
           <i className="fas fa-pen" /> {atual.trim() ? "Editar texto" : "Escrever"}
         </button>
       )}

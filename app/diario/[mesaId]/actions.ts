@@ -12,6 +12,7 @@ import { corValida } from "@/lib/diario-capa";
 import { instanteDaSessaoAnterior } from "@/lib/diario-sessao";
 import { colunasDoTexto } from "@/lib/diario/documento";
 import { MAX_VERSOES, fichaRestaurada, guardarVersao } from "@/lib/diario-versoes";
+import { canonica, chaveRelacao, voltaDe } from "@/lib/diario/relacoes";
 import { lerExtras, lerValores } from "@/lib/diario/paginas";
 import {
   LIMITES_DIARIO as L,
@@ -113,13 +114,17 @@ export async function criarFichaDiario(mesaId: string, dados: DadosFicha) {
   });
 }
 
+// Trava a página até o fim da transação: quem edita junto espera a vez.
+const travarFicha = (tx: Prisma.TransactionClient, id: string) => tx.$executeRaw`select 1 from diario_fichas where id = ${id} for update`;
+
 export async function editarFichaDiario(mesaId: string, id: string, dados: DadosFicha) {
   return executar(async () => {
     const acesso = await autorizar(mesaId);
-    const atual = await prisma.diarioFicha.findFirst({ where: { id, mesaId } });
-    if (!atual || !podeEscreverDiario(acesso, atual)) throw new ErroDeUso("Ficha não encontrada.");
     const d = lerFicha(dados);
     await prisma.$transaction(async (tx) => {
+      await travarFicha(tx, id);
+      const atual = await tx.diarioFicha.findFirst({ where: { id, mesaId } });
+      if (!atual || !podeEscreverDiario(acesso, atual)) throw new ErroDeUso("Ficha não encontrada.");
       const resumo = await resolverNovos(tx, mesaId, acesso.userId, d.resumo);
       // Página pública: guarda o estado de antes, pra poder desfazer.
       if (atual.visibilidade === "publica") await guardarVersao(tx, atual, acesso.userId);
@@ -484,6 +489,7 @@ export async function restaurarVersaoFichaDiario(mesaId: string, versaoId: strin
     const v = await prisma.diarioFichaVersao.findUnique({ where: { id: versaoId } });
     if (!v) throw new ErroDeUso("Versão não encontrada.");
     await prisma.$transaction(async (tx) => {
+      await travarFicha(tx, v.fichaId);
       const f = await tx.diarioFicha.findFirst({ where: { id: v.fichaId, mesaId } });
       if (!f || !podeEscreverDiario(acesso, f)) throw new ErroDeUso("Página não encontrada.");
       await guardarVersao(tx, f, acesso.userId);
@@ -539,9 +545,10 @@ export async function mesclarFichaDiario(mesaId: string, id: string, destinoId: 
         await recalcularMencoes(tx, mesaId, "ficha", o.id, resumo);
       }
       // O que ele sabia vira anotação privada sobre a ficha pública.
-      if (f.resumo.trim()) {
+      const sabia = [f.resumo.trim(), ...(await levarRelacoes(tx, mesaId, f, alvo.id))].filter(Boolean).join("\n");
+      if (sabia) {
         const corpo = `Sobre ${para}${alvo.nome}]]:
-${f.resumo}`.slice(0, L.texto);
+${sabia}`.slice(0, L.texto);
         const n = await tx.diarioNota.create({
           data: { mesaId, autorId: acesso.userId, sessaoId: ativa?.id ?? null, corpo },
         });
@@ -550,6 +557,7 @@ ${f.resumo}`.slice(0, L.texto);
       await tx.diarioMencao.deleteMany({
         where: { OR: [{ origemTipo: "ficha", origemId: f.id }, { alvoTipo: "ficha", alvoId: f.id }] },
       });
+      await levarCartoes(tx, mesaId, f.id, alvo.id);
       await tx.diarioFicha.delete({ where: { id: f.id } });
       // As anotações que ele marcou passam a aparecer na página pública.
       const marcadas = lista(notaIds, 200, 80, "Anotações");
@@ -558,6 +566,58 @@ ${f.resumo}`.slice(0, L.texto);
     revalidar(mesaId);
     return { destinoId: alvo.id };
   });
+}
+
+// As relações da página mesclada passam para a que ficou; repetida ou com ela mesma, sai.
+// A que a mesa ainda não via (página privada ligada a uma pública) não vai: volta como texto.
+async function levarRelacoes(tx: Prisma.TransactionClient, mesaId: string, f: { id: string; visibilidade: string }, paraId: string): Promise<string[]> {
+  const deId = f.id;
+  const relacoes = await tx.diarioRelacao.findMany({ where: { mesaId, OR: [{ deId: { in: [deId, paraId] } }, { paraId: { in: [deId, paraId] } }] } });
+  const norma = (r: (typeof relacoes)[number]) => {
+    const troca = (id: string) => (id === deId ? paraId : id);
+    return canonica({ deId: troca(r.deId), paraId: troca(r.paraId), ida: r.verbo, volta: r.volta ?? voltaDe(r.verbo) });
+  };
+  const minha = (r: (typeof relacoes)[number]) => r.deId === deId || r.paraId === deId;
+  const outra = (r: (typeof relacoes)[number]) => (r.deId === deId ? r.paraId : r.deId);
+  const pontas = new Map(
+    (await tx.diarioFicha.findMany({ where: { mesaId, id: { in: relacoes.filter(minha).map(outra) } }, select: { id: true, nome: true, visibilidade: true } })).map((p) => [p.id, p]),
+  );
+  const vistas = new Set(relacoes.filter((r) => !minha(r)).map((r) => chaveRelacao(norma(r))));
+  const soMinhas: string[] = [];
+  for (const r of relacoes.filter(minha)) {
+    const n = norma(r);
+    const chave = chaveRelacao(n);
+    const ponta = pontas.get(outra(r));
+    if (f.visibilidade !== "publica" && ponta?.visibilidade === "publica" && ponta.id !== paraId && !vistas.has(chave)) {
+      soMinhas.push(`${r.deId === deId ? r.verbo : (r.volta ?? voltaDe(r.verbo))} [[ficha:${ponta.id}|${ponta.nome}]]`);
+      await tx.diarioRelacao.delete({ where: { id: r.id } });
+      continue;
+    }
+    if (n.deId === n.paraId || vistas.has(chave)) {
+      await tx.diarioRelacao.delete({ where: { id: r.id } });
+      continue;
+    }
+    vistas.add(chave);
+    await tx.diarioRelacao.update({ where: { id: r.id }, data: { deId: n.deId, paraId: n.paraId, verbo: n.ida, volta: n.volta } });
+  }
+  return soMinhas;
+}
+
+// Os cartões da página mesclada passam a mostrar a que ficou; onde ela já está pendurada, o cartão sai.
+async function levarCartoes(tx: Prisma.TransactionClient, mesaId: string, deId: string, paraId: string) {
+  const cartoes = await tx.diarioCartao.findMany({
+    where: { tipo: "pagina", refId: { in: [deId, paraId] }, quadro: { mesaId } },
+    select: { id: true, quadroId: true, refId: true, apagadoEm: true },
+  });
+  const comDestino = new Set(cartoes.filter((c) => c.refId === paraId && !c.apagadoEm).map((c) => c.quadroId));
+  const meus = cartoes.filter((c) => c.refId === deId);
+  const sobram = meus.filter((c) => !c.apagadoEm && comDestino.has(c.quadroId)).map((c) => c.id);
+  const agora = new Date();
+  if (sobram.length > 0) {
+    await tx.diarioCartao.updateMany({ where: { id: { in: sobram } }, data: { apagadoEm: agora } });
+    await tx.diarioLigacao.updateMany({ where: { apagadoEm: null, OR: [{ deId: { in: sobram } }, { paraId: { in: sobram } }] }, data: { apagadoEm: agora } });
+  }
+  await tx.diarioCartao.updateMany({ where: { id: { in: meus.map((c) => c.id) } }, data: { refId: paraId } });
 }
 
 export async function publicarNotaDiario(mesaId: string, id: string, visibilidade: Visibilidade) {
@@ -603,11 +663,14 @@ export async function adicionarRetratoDiario(mesaId: string, fichaId: string, ur
     await fichaEditavel(mesaId, fichaId);
     const u = urlOpcional(url);
     if (!u) throw new ErroDeUso("Endereço da imagem inválido.");
-    const total = await prisma.diarioRetrato.count({ where: { fichaId } });
-    if (total >= MAX_RETRATOS) throw new ErroDeUso(`No máximo ${MAX_RETRATOS} retratos por página.`);
-    const ultimo = await prisma.diarioRetrato.findFirst({ where: { fichaId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
-    const r = await prisma.diarioRetrato.create({
-      data: { fichaId, url: u, legenda: texto(legenda, 120, "Legenda"), ordem: (ultimo?.ordem ?? -1) + 1 },
+    const r = await prisma.$transaction(async (tx) => {
+      await travarFicha(tx, fichaId);
+      const total = await tx.diarioRetrato.count({ where: { fichaId } });
+      if (total >= MAX_RETRATOS) throw new ErroDeUso(`No máximo ${MAX_RETRATOS} retratos por página.`);
+      const ultimo = await tx.diarioRetrato.findFirst({ where: { fichaId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
+      return tx.diarioRetrato.create({
+        data: { fichaId, url: u, legenda: texto(legenda, 120, "Legenda"), ordem: (ultimo?.ordem ?? -1) + 1 },
+      });
     });
     revalidar(mesaId);
     return { id: r.id };

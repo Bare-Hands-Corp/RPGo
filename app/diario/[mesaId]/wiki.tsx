@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -42,7 +42,7 @@ import "./wiki.css";
 
 const tipoDe = (t: TipoFichaDiario) => TIPOS_FICHA.find((x) => x.id === t);
 
-// Em que sessÃ£o a pÃ¡gina entrou na wiki.
+// Em que sessão a página entrou na wiki.
 function reveladaEm(f: FichaDiarioDTO, sessoes: SessaoDiarioDTO[]): string | null {
   if (f.visibilidade === "oculta") return null;
   const s = f.reveladaSessaoId ? sessoes.find((x) => x.id === f.reveladaSessaoId) : null;
@@ -51,7 +51,7 @@ function reveladaEm(f: FichaDiarioDTO, sessoes: SessaoDiarioDTO[]): string | nul
 
 const fotoDe = (f: FichaDiarioDTO) => f.retratos[0]?.url ?? f.retratoUrl ?? null;
 
-/* â”€â”€â”€ Entrada: cartÃµes, uma busca e uma linha de abas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Entrada: cartões, uma busca e uma linha de abas ─────────────────────── */
 
 export function Wiki({
   mesaId,
@@ -88,9 +88,9 @@ export function Wiki({
   mencoes: MencaoDiarioDTO[];
   relacoes: RelacaoDTO[];
   autores: Record<string, string>;
-  // Quem mais estÃ¡ na mesa (pra escolher editores).
+  // Quem mais está na mesa (pra escolher editores).
   participantes: { id: string; nome: string }[];
-  // Quadros onde a pessoa pode pendurar a pÃ¡gina (sem lista, o botÃ£o nÃ£o aparece).
+  // Quadros onde a pessoa pode pendurar a página (sem lista, o botão não aparece).
   quadros?: QuadroResumoDTO[];
   contexto: ContextoRico;
   // O que o @ e o [[ ]] oferecem no editor da biografia.
@@ -122,14 +122,14 @@ export function Wiki({
   }, [paginas, tipo, busca]);
 
   const aberta = abertaId ? (paginas.find((f) => f.id === abertaId) ?? null) : null;
-  const nomeAutor = (id: string) => (id === meuId ? "VocÃª" : (autores[id] ?? "Jogador"));
+  const nomeAutor = (id: string) => (id === meuId ? "Você" : (autores[id] ?? "Jogador"));
 
   return (
     <div className="wk">
       <div className="wk-topo">
         <div>
           <span className="wk-kicker">Wiki da mesa</span>
-          <p className="wk-sub">O que a mesa inteira pode ler. Suas anotaÃ§Ãµes continuam no seu caderno.</p>
+          <p className="wk-sub">O que a mesa inteira pode ler. Suas anotações continuam no seu caderno.</p>
         </div>
         {ehNarrador && !somenteLeitura && (
           <div className="wk-ver-como" role="group" aria-label="Ver como">
@@ -173,13 +173,13 @@ export function Wiki({
         />
       ) : (
         <>
-          {abertaId && <p className="wk-vazio">Esta pÃ¡gina nÃ£o estÃ¡ na wiki (ou ainda estÃ¡ oculta).</p>}
+          {abertaId && <p className="wk-vazio">Esta página não está na wiki (ou ainda está oculta).</p>}
           <div className="wk-busca-linha">
             <div className="wk-busca">
               <i className="fas fa-magnifying-glass" aria-hidden />
-              <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar na wikiâ€¦" aria-label="Buscar na wiki" />
+              <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar na wiki…" aria-label="Buscar na wiki" />
             </div>
-            <div className="wk-abas" role="group" aria-label="Tipo de pÃ¡gina">
+            <div className="wk-abas" role="group" aria-label="Tipo de página">
               <button type="button" aria-pressed={tipo === "tudo"} onClick={() => setTipo("tudo")}>
                 Tudo
               </button>
@@ -208,7 +208,7 @@ export function Wiki({
                     )}
                     {oculta && (
                       <span className="wk-cadeado">
-                        <i className="fas fa-lock" /> sÃ³ narrador
+                        <i className="fas fa-lock" /> só narrador
                       </span>
                     )}
                   </span>
@@ -216,11 +216,11 @@ export function Wiki({
                     <span className="wk-cartao-nome">{f.nome}</span>
                     <span className="wk-cartao-tipo">
                       <i className={`fas ${t?.icone}`} style={{ color: t?.cor }} /> {t?.nome}
-                      {f.campos.status ? ` Â· ${f.campos.status}` : ""}
+                      {f.campos.status ? ` · ${f.campos.status}` : ""}
                     </span>
                     {f.resumo && <span className="wk-cartao-resumo">{textoPuroRico(f.resumo)}</span>}
                     <span className="wk-cartao-rodape">
-                      {[rodape, f.retratos.length > 0 ? `${f.retratos.length} ${f.retratos.length === 1 ? "imagem" : "imagens"}` : null].filter(Boolean).join(" Â· ") || " "}
+                      {[rodape, f.retratos.length > 0 ? `${f.retratos.length} ${f.retratos.length === 1 ? "imagem" : "imagens"}` : null].filter(Boolean).join(" · ") || " "}
                     </span>
                   </span>
                 </button>
@@ -229,14 +229,14 @@ export function Wiki({
             {ehNarrador && !somenteLeitura && (
               <button type="button" className="wk-cartao wk-cartao--novo" onClick={aoNovaPagina}>
                 <i className="fas fa-plus" />
-                Nova pÃ¡gina
+                Nova página
               </button>
             )}
           </div>
           {lista.length === 0 && (
             <p className="wk-vazio">
               {paginas.length === 0
-                ? "A wiki ainda estÃ¡ vazia. Abra uma pÃ¡gina sua e use â€œPublicar para a mesaâ€."
+                ? "A wiki ainda está vazia. Abra uma página sua e use “Publicar para a mesa”."
                 : "Nada encontrado."}
             </p>
           )}
@@ -246,7 +246,7 @@ export function Wiki({
   );
 }
 
-/* â”€â”€â”€ PÃ¡gina pÃºblica â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Página pública ──────────────────────────────────────────────────────── */
 
 function PaginaWiki({
   mesaId,
@@ -306,7 +306,7 @@ function PaginaWiki({
 
   const podeEditar = !somenteLeitura && (ficha.autorId === meuId || (ficha.visibilidade === "publica" && (ehNarrador || ficha.editores.includes(meuId))));
 
-  // Membros (quem aponta pra este grupo) e as demais relaÃ§Ãµes.
+  // Membros (quem aponta pra este grupo) e as demais relações.
   const { membros, rels } = useMemo(() => {
     const doGrupo: FichaDiarioDTO[] = [];
     const outras: { id: string; verbo: string; saindo: boolean; outra: FichaDiarioDTO }[] = [];
@@ -321,7 +321,7 @@ function PaginaWiki({
     return { membros: doGrupo, rels: outras };
   }, [relacoes, ficha, porId, ehNarrador]);
 
-  // AnotaÃ§Ãµes da mesa: as marcadas pelos autores, por sessÃ£o.
+  // Anotações da mesa: as marcadas pelos autores, por sessão.
   const porSessao = useMemo(() => {
     const mapa = new Map<string, NotaWikiDTO[]>();
     for (const n of notasWiki.filter((w) => w.fichaId === ficha.id)) {
@@ -334,7 +334,7 @@ function PaginaWiki({
       .map((k) => ({ id: k, sessao: sessoes.find((s) => s.id === k) ?? null, notas: mapa.get(k)!.sort((a, b) => a.criadaEm.localeCompare(b.criadaEm)) }));
   }, [notasWiki, sessoes, ficha.id]);
 
-  // As minhas anotaÃ§Ãµes que citam esta pÃ¡gina.
+  // As minhas anotações que citam esta página.
   const minhas = useMemo(() => {
     const ids = new Set(mencoes.filter((m) => m.alvoTipo === "ficha" && m.alvoId === ficha.id && m.origemTipo === "nota").map((m) => m.origemId));
     return notas.filter((n) => n.autorId === meuId && ids.has(n.id));
@@ -369,20 +369,20 @@ function PaginaWiki({
 
   return (
     <div className="wk-pagina">
-      <nav className="wk-migalha" aria-label="VocÃª estÃ¡ em">
+      <nav className="wk-migalha" aria-label="Você está em">
         <button type="button" onClick={aoVoltar}>
           Wiki
         </button>{" "}
-        â€º {t?.plural} â€º <b>{ficha.nome}</b>
+        › {t?.plural} › <b>{ficha.nome}</b>
       </nav>
 
       {oculta && (
         <div className="wk-oculta">
           <i className="fas fa-lock" />
-          <span>Oculta para os jogadores. SÃ³ o narrador vÃª, atÃ© revelar.</span>
+          <span>Oculta para os jogadores. Só o narrador vê, até revelar.</span>
           {ehNarrador && !somenteLeitura && (
             <button type="button" onClick={() => void revelar()}>
-              Revelar Ã  mesa
+              Revelar à mesa
             </button>
           )}
         </div>
@@ -411,11 +411,11 @@ function PaginaWiki({
               <b>No seu caderno</b>
               <p>
                 {minhas.length === 0
-                  ? `VocÃª ainda nÃ£o anotou nada sobre ${ficha.nome}.`
-                  : `VocÃª tem ${minhas.length} ${minhas.length === 1 ? "anotaÃ§Ã£o" : "anotaÃ§Ãµes"} sobre ${ficha.nome}.`}
+                  ? `Você ainda não anotou nada sobre ${ficha.nome}.`
+                  : `Você tem ${minhas.length} ${minhas.length === 1 ? "anotação" : "anotações"} sobre ${ficha.nome}.`}
               </p>
               <button type="button" onClick={() => aoAbrirNoCaderno(ficha.id)}>
-                Abrir minha pÃ¡gina â†’
+                Abrir minha página →
               </button>
             </div>
           )}
@@ -433,7 +433,7 @@ function PaginaWiki({
               {!somenteLeitura && !oculta && quadros && <AdicionarAoQuadro mesaId={mesaId} fichaId={ficha.id} quadros={quadros} />}
               {!somenteLeitura && !oculta && (
                 <button type="button" aria-expanded={historico} onClick={() => setHistorico((v) => !v)}>
-                  <i className="fas fa-clock-rotate-left" /> HistÃ³rico
+                  <i className="fas fa-clock-rotate-left" /> Histórico
                 </button>
               )}
             </div>
@@ -450,7 +450,7 @@ function PaginaWiki({
             {reveladaEm(ficha, sessoes) && <span className="wk-tag-neutra">{reveladaEm(ficha, sessoes)}</span>}
             {ficha.apelidos.map((a) => (
               <span key={a} className="wk-tag-neutra">
-                â€œ{a}â€
+                “{a}”
               </span>
             ))}
           </div>
@@ -487,10 +487,10 @@ function PaginaWiki({
           {(rels.length > 0 || podeEditar) && (
             <>
               <h4 className="wk-sec wk-sec--linha">
-                <span>RelaÃ§Ãµes</span>
+                <span>Relações</span>
                 {podeEditar && (
                   <button type="button" className="wk-sec-btn" onClick={() => setNovaRel((v) => !v)} aria-expanded={novaRel}>
-                    <i className="fas fa-plus" /> Adicionar relaÃ§Ã£o
+                    <i className="fas fa-plus" /> Adicionar relação
                   </button>
                 )}
               </h4>
@@ -506,7 +506,7 @@ function PaginaWiki({
                   }}
                 />
               )}
-              {rels.length === 0 && !novaRel && <p className="wk-vazio">Nenhuma relaÃ§Ã£o ainda.</p>}
+              {rels.length === 0 && !novaRel && <p className="wk-vazio">Nenhuma relação ainda.</p>}
               <div className="wk-relacoes">
                 {rels.map((r) => {
                   const link = (
@@ -530,8 +530,8 @@ function PaginaWiki({
                         </>
                       )}
                       {podeEditar && (
-                        <button type="button" className="wk-relacao-x" onClick={() => void tirarRelacao(r.id)} aria-label="Remover relaÃ§Ã£o" title="Remover relaÃ§Ã£o">
-                          Ã—
+                        <button type="button" className="wk-relacao-x" onClick={() => void tirarRelacao(r.id)} aria-label="Remover relação" title="Remover relação">
+                          ×
                         </button>
                       )}
                     </div>
@@ -542,7 +542,7 @@ function PaginaWiki({
           )}
 
           <h4 className="wk-sec wk-sec--linha">
-            <span>AnotaÃ§Ãµes da mesa</span>
+            <span>Anotações da mesa</span>
             {!somenteLeitura && !oculta && (
               <button type="button" className="wk-sec-btn" onClick={() => setEscolhendo((v) => !v)} aria-expanded={escolhendo}>
                 <i className="fas fa-pen-to-square" /> Escolher as minhas
@@ -563,11 +563,11 @@ function PaginaWiki({
               }}
             />
           )}
-          {porSessao.length === 0 && <p className="wk-vazio">NinguÃ©m publicou anotaÃ§Ãµes sobre {ficha.nome} ainda.</p>}
+          {porSessao.length === 0 && <p className="wk-vazio">Ninguém publicou anotações sobre {ficha.nome} ainda.</p>}
           {porSessao.flatMap((g) =>
             g.notas.map((n) => (
               <div key={n.notaId} className="wk-nota">
-                <span className="wk-nota-sessao">{g.sessao ? (g.sessao.numero != null ? `SessÃ£o ${g.sessao.numero}` : rotuloSessao(g.sessao)) : "Entre sessÃµes"}</span>
+                <span className="wk-nota-sessao">{g.sessao ? (g.sessao.numero != null ? `Sessão ${g.sessao.numero}` : rotuloSessao(g.sessao)) : "Entre sessões"}</span>
                 <div className="wk-nota-corpo">
                   <small>{nomeAutor(n.autorId)}</small>
                   {n.titulo && <b>{n.titulo}</b>}
@@ -582,7 +582,7 @@ function PaginaWiki({
   );
 }
 
-/* â”€â”€â”€ Biografia: texto livre que a mesa escreve e edita â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Biografia: texto livre que a mesa escreve e edita ───────────────────── */
 
 function Biografia({
   mesaId,
@@ -606,7 +606,7 @@ function Biografia({
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState(ficha.resumo);
   const [salvando, setSalvando] = useState(false);
-  // A pÃ¡gina nÃ£o menciona a si mesma.
+  // A página não menciona a si mesma.
   const refsSemEla = useMemo(() => refs.filter((r) => !(r.tipo === "ficha" && r.id === ficha.id)), [refs, ficha.id]);
 
   async function salvar() {
@@ -644,7 +644,7 @@ function Biografia({
       {editando ? (
         <div className="wk-bio-editor">
           <p className="wk-bio-dica">
-            Texto livre: escreva do jeito que preferir, com tudo o que a mesa sabe sobre {ficha.nome}, mesmo o que nÃ£o estÃ¡ em nenhuma anotaÃ§Ã£o. Use @ para citar outras pÃ¡ginas e cole imagens se quiser. Cada ediÃ§Ã£o fica no histÃ³rico.
+            Texto livre: escreva do jeito que preferir, com tudo o que a mesa sabe sobre {ficha.nome}, mesmo o que não está em nenhuma anotação. Use @ para citar outras páginas e cole imagens se quiser. Cada edição fica no histórico.
           </p>
           <EditorComImagem
             mesaId={mesaId}
@@ -654,7 +654,7 @@ function Biografia({
             refs={refsSemEla}
             cfg={cfg}
             contexto={contexto}
-            placeholder={`Quem Ã© ${ficha.nome}? Conte a histÃ³ria, o que faz, o que jÃ¡ aconteceuâ€¦`}
+            placeholder={`Quem é ${ficha.nome}? Conte a história, o que faz, o que já aconteceu…`}
           />
           <div className="wk-escolher-acoes">
             <button type="button" className="diario-btn" onClick={() => { setTexto(ficha.resumo); setEditando(false); }} disabled={salvando}>
@@ -669,14 +669,14 @@ function Biografia({
         <DescricaoRica texto={ficha.resumo} contexto={contexto} />
       ) : (
         <p className="wk-vazio">
-          NinguÃ©m escreveu a biografia ainda.{podeEditar ? " Clique em â€œEditar biografiaâ€ e conte o que a mesa sabe." : ""}
+          Ninguém escreveu a biografia ainda.{podeEditar ? " Clique em “Editar biografia” e conte o que a mesa sabe." : ""}
         </p>
       )}
     </>
   );
 }
 
-/* â”€â”€â”€ Galeria de retratos (vÃ¡rios, com envio mÃºltiplo) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Galeria de retratos (vários, com envio múltiplo) ───────────────────── */
 
 function GaleriaWiki({
   mesaId,
@@ -698,7 +698,7 @@ function GaleriaWiki({
   const [enviando, setEnviando] = useState(false);
   const atual = lista[Math.min(sel, Math.max(0, lista.length - 1))];
 
-  // VÃ¡rios arquivos de uma vez: sobem em fila; as falhas sÃ£o avisadas juntas.
+  // Vários arquivos de uma vez: sobem em fila; as falhas são avisadas juntas.
   async function adicionar(arquivos: File[]) {
     setEnviando(true);
     const falhas: string[] = [];
@@ -710,8 +710,8 @@ function GaleriaWiki({
         enviados++;
       } catch (e) {
         falhas.push(`${arq.name}: ${e instanceof Error ? e.message : "falhou"}`);
-        // Passou do limite de retratos: nÃ£o adianta insistir nos demais.
-        if (e instanceof Error && /no mÃ¡ximo/i.test(e.message)) break;
+        // Passou do limite de retratos: não adianta insistir nos demais.
+        if (e instanceof Error && /no máximo/i.test(e.message)) break;
       }
     }
     setEnviando(false);
@@ -760,7 +760,7 @@ function GaleriaWiki({
           type="text"
           maxLength={120}
           defaultValue={atual.legenda}
-          placeholder="Legenda (ex.: cartaz Â· SessÃ£o 8)"
+          placeholder="Legenda (ex.: cartaz · Sessão 8)"
           aria-label="Legenda da imagem"
           onBlur={(e) => e.target.value !== atual.legenda && void mudar(atual.id, { legenda: e.target.value })}
         />
@@ -775,8 +775,8 @@ function GaleriaWiki({
           </button>
         ))}
         {podeEditar && (
-          <label className="wk-galeria-mais" title="Adicionar imagens (pode escolher vÃ¡rias)">
-            {enviando ? "â€¦" : "+"}
+          <label className="wk-galeria-mais" title="Adicionar imagens (pode escolher várias)">
+            {enviando ? "…" : "+"}
             <input
               type="file"
               accept="image/*"
@@ -808,7 +808,7 @@ function GaleriaWiki({
   );
 }
 
-/* â”€â”€â”€ Escolher as minhas anotaÃ§Ãµes que aparecem na pÃ¡gina â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Escolher as minhas anotações que aparecem na página ─────────────────── */
 
 function EscolherNotas({
   mesaId,
@@ -842,7 +842,7 @@ function EscolherNotas({
   }
   return (
     <div className="wk-escolher">
-      {minhas.length === 0 && <p className="wk-vazio">Escreva @{ficha.nome} numa anotaÃ§Ã£o sua e ela aparece aqui para vocÃª escolher.</p>}
+      {minhas.length === 0 && <p className="wk-vazio">Escreva @{ficha.nome} numa anotação sua e ela aparece aqui para você escolher.</p>}
       <ListaNotas notas={minhas} sessoes={sessoes} sel={sel} aoMudar={setSel} />
       <div className="wk-escolher-acoes">
         <button type="button" className="diario-btn" onClick={aoFechar} disabled={salvando}>
@@ -867,7 +867,7 @@ function ListaNotas({
   sessoes: SessaoDiarioDTO[];
   sel: string[];
   aoMudar: (ids: string[]) => void;
-  // Nomes de pÃ¡ginas privadas que a anotaÃ§Ã£o cita (o texto delas vazaria).
+  // Nomes de páginas privadas que a anotação cita (o texto delas vazaria).
   avisoPrivado?: (n: NotaDiarioDTO) => string[];
 }) {
   return (
@@ -880,14 +880,14 @@ function ListaNotas({
             <label className="diario-check">
               <input type="checkbox" checked={sel.includes(n.id)} onChange={(e) => aoMudar(e.target.checked ? [...sel, n.id] : sel.filter((x) => x !== n.id))} />{" "}
               <span>
-                <small>{s ? rotuloSessao(s) : "Entre sessÃµes"}</small>
+                <small>{s ? rotuloSessao(s) : "Entre sessões"}</small>
                 <br />
                 {n.titulo ? <b>{n.titulo}: </b> : null}
                 {textoPuroRico(n.corpo).slice(0, 140)}
                 {privados.length > 0 && (
                   <small className="wk-aviso-priv">
                     <br />
-                    <i className="fas fa-triangle-exclamation" /> cita {privados.join(", ")}, que {privados.length === 1 ? "ainda Ã© privada" : "ainda sÃ£o privadas"}
+                    <i className="fas fa-triangle-exclamation" /> cita {privados.join(", ")}, que {privados.length === 1 ? "ainda é privada" : "ainda são privadas"}
                   </small>
                 )}
               </span>
@@ -899,7 +899,7 @@ function ListaNotas({
   );
 }
 
-/* â”€â”€â”€ HistÃ³rico de ediÃ§Ãµes, com desfazer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Histórico de edições, com desfazer ──────────────────────────────────── */
 
 function Historico({
   mesaId,
@@ -918,7 +918,7 @@ function Historico({
   const [erro, setErro] = useState<string | null>(null);
   const [aberta, setAberta] = useState<string | null>(null);
 
-  // Recarrega quando a pÃ¡gina muda (ediÃ§Ã£o de outra pessoa) ou depois de voltar a uma versÃ£o.
+  // Recarrega quando a página muda (edição de outra pessoa) ou depois de voltar a uma versão.
   const [recarga, setRecarga] = useState(0);
   useEffect(() => {
     let vivo = true;
@@ -927,7 +927,7 @@ function Historico({
         const r = exigir(await listarVersoesFichaDiario(mesaId, ficha.id));
         if (vivo) setVersoes(r.versoes);
       } catch (e) {
-        if (vivo) setErro(e instanceof Error ? e.message : "Falha ao carregar o histÃ³rico.");
+        if (vivo) setErro(e instanceof Error ? e.message : "Falha ao carregar o histórico.");
       }
     })();
     return () => {
@@ -938,10 +938,10 @@ function Historico({
   async function voltar(v: VersaoFichaDTO) {
     const r = await Swal.fire({
       icon: "question",
-      title: "Voltar a esta versÃ£o?",
-      text: "O texto de agora tambÃ©m fica no histÃ³rico, entÃ£o dÃ¡ para refazer.",
+      title: "Voltar a esta versão?",
+      text: "O texto de agora também fica no histórico, então dá para refazer.",
       showCancelButton: true,
-      confirmButtonText: "Voltar a esta versÃ£o",
+      confirmButtonText: "Voltar a esta versão",
       cancelButtonText: "Cancelar",
       background: "var(--bg-card)",
       color: "var(--text-main)",
@@ -958,16 +958,16 @@ function Historico({
 
   return (
     <div className="wk-historico">
-      <b>HistÃ³rico de ediÃ§Ãµes</b>
+      <b>Histórico de edições</b>
       {erro && <p className="wk-vazio">{erro}</p>}
-      {!erro && versoes === null && <p className="wk-vazio">Carregandoâ€¦</p>}
-      {versoes && versoes.length === 0 && <p className="wk-vazio">NinguÃ©m editou esta pÃ¡gina ainda.</p>}
+      {!erro && versoes === null && <p className="wk-vazio">Carregando…</p>}
+      {versoes && versoes.length === 0 && <p className="wk-vazio">Ninguém editou esta página ainda.</p>}
       <ul>
         {versoes?.map((v) => (
           <li key={v.id}>
             <div className="wk-hist-linha">
               <span>
-                {new Date(v.criadaEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} Â· {nomeAutor(v.editorId)} editou
+                {new Date(v.criadaEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · {nomeAutor(v.editorId)} editou
               </span>
               <button type="button" className="diario-btn" onClick={() => setAberta(aberta === v.id ? null : v.id)}>
                 {aberta === v.id ? "Ocultar" : "Ver como era"}
@@ -986,5 +986,5 @@ function Historico({
   );
 }
 
-/* â”€â”€â”€ Publicar para a mesa â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Publicar para a mesa ────────────────────────────────────────────────── */
 

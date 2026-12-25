@@ -43,7 +43,7 @@ export async function renomearPaginaWiki(mesaId: string, id: string, dados: { no
     const apelidos = [...new Set(dados.apelidos.map((a) => texto(a, L.apelido, "Apelido")).filter((a) => a && a !== nome))];
     if (apelidos.length > L.apelidos) throw new ErroDeUso(`No máximo ${L.apelidos} apelidos.`);
     await prisma.$transaction(async (tx) => {
-      const f = await paginaEditavel(acesso, mesaId, id);
+      const f = await paginaEditavel(acesso, mesaId, id, tx);
       if (f.visibilidade === "publica") await guardarVersao(tx, f, acesso.userId);
       await tx.diarioFicha.update({ where: { id }, data: { nome, apelidos } });
     });
@@ -57,8 +57,8 @@ export async function salvarTextoWiki(mesaId: string, id: string, resumo: string
     const acesso = await autorizar(mesaId);
     if (typeof resumo !== "string" || resumo.length > L.texto) throw new ErroDeUso(`O texto passa de ${L.texto} caracteres.`);
     await prisma.$transaction(async (tx) => {
-      const f = await paginaEditavel(acesso, mesaId, id);
-      const t = await prepararTexto(tx, mesaId, acesso.userId, resumo.trim());
+      const f = await paginaEditavel(acesso, mesaId, id, tx);
+      const t = await prepararTexto(tx, mesaId, acesso.userId, resumo.trim(), f.visibilidade === "publica" ? "publica" : "privada");
       if (f.visibilidade === "publica") await guardarVersao(tx, f, acesso.userId);
       const { doc, texto: puro } = colunasDoTexto(t);
       await tx.diarioFicha.update({ where: { id }, data: { resumo: t, resumoJson: doc as Prisma.InputJsonValue, resumoTexto: puro } });
@@ -73,19 +73,19 @@ export async function salvarTextoWiki(mesaId: string, id: string, resumo: string
 export async function salvarFichaWiki(mesaId: string, id: string, dados: { valores: Record<string, unknown>; extras: unknown }) {
   return executar(async () => {
     const acesso = await autorizar(mesaId);
-    const f = await paginaEditavel(acesso, mesaId, id);
-    if (!f.categoriaId) throw new ErroDeUso("Escolha a categoria da página antes.");
-    const cat = await categoriaDaMesa(mesaId, f.categoriaId);
-    const modelo = lerCampos(cat.campos);
-    const brutos = dados.valores && typeof dados.valores === "object" ? dados.valores : {};
-    // Campo que sumiu do modelo, mas tinha valor guardado, continua guardado.
-    const antigos = lerValores(f.valores);
-    const { valores } = valoresPeloModelo(modelo, brutos);
-    for (const [k, v] of Object.entries(antigos)) if (!modelo.some((c) => c.id === k)) valores[k] = v;
-    const maximo = Math.max(LIMITES_EXTRAS.itens, lerExtras(f.extras).length);
-    if (Array.isArray(dados.extras) && dados.extras.length > maximo) throw new ErroDeUso(`No máximo ${LIMITES_EXTRAS.itens} campos só desta página.`);
-    const extras = lerExtras(dados.extras);
     await prisma.$transaction(async (tx) => {
+      const f = await paginaEditavel(acesso, mesaId, id, tx);
+      if (!f.categoriaId) throw new ErroDeUso("Escolha a categoria da página antes.");
+      const cat = await categoriaDaMesa(mesaId, f.categoriaId, tx);
+      const modelo = lerCampos(cat.campos);
+      const brutos = dados.valores && typeof dados.valores === "object" ? dados.valores : {};
+      // Campo que sumiu do modelo, mas tinha valor guardado, continua guardado.
+      const antigos = lerValores(f.valores);
+      const { valores } = valoresPeloModelo(modelo, brutos);
+      for (const [k, v] of Object.entries(antigos)) if (!modelo.some((c) => c.id === k)) valores[k] = v;
+      const maximo = Math.max(LIMITES_EXTRAS.itens, lerExtras(f.extras).length);
+      if (Array.isArray(dados.extras) && dados.extras.length > maximo) throw new ErroDeUso(`No máximo ${LIMITES_EXTRAS.itens} campos só desta página.`);
+      const extras = lerExtras(dados.extras);
       if (f.visibilidade === "publica") await guardarVersao(tx, f, acesso.userId);
       await tx.diarioFicha.update({
         where: { id },
@@ -104,12 +104,12 @@ export async function salvarFichaWiki(mesaId: string, id: string, dados: { valor
 export async function mudarCategoriaWiki(mesaId: string, id: string, categoriaId: string) {
   return executar(async () => {
     const acesso = await autorizar(mesaId);
-    const f = await paginaEditavel(acesso, mesaId, id);
-    if (f.categoriaId === categoriaId) return;
-    const nova = await categoriaDaMesa(mesaId, categoriaId);
-    const antiga = f.categoriaId ? await prisma.diarioCategoria.findUnique({ where: { id: f.categoriaId } }) : null;
-    const r = trocarDeModelo(lerValores(f.valores), lerExtras(f.extras), lerCampos(antiga?.campos), lerCampos(nova.campos));
     await prisma.$transaction(async (tx) => {
+      const f = await paginaEditavel(acesso, mesaId, id, tx);
+      if (f.categoriaId === categoriaId) return;
+      const nova = await categoriaDaMesa(mesaId, categoriaId, tx);
+      const antiga = f.categoriaId ? await tx.diarioCategoria.findUnique({ where: { id: f.categoriaId } }) : null;
+      const r = trocarDeModelo(lerValores(f.valores), lerExtras(f.extras), lerCampos(antiga?.campos), lerCampos(nova.campos));
       if (f.visibilidade === "publica") await guardarVersao(tx, f, acesso.userId);
       await tx.diarioFicha.update({
         where: { id },

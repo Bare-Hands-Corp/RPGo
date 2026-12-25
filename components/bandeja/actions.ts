@@ -9,6 +9,7 @@ import {
 } from "@/lib/mensagens";
 import type { DadoRolado, ModoRolagem } from "@/lib/dice";
 import { acessoASessao, sessaoPrivadaDe } from "@/lib/acesso-sessao";
+import { TIPO_CD_OCULTA, idDaCdOculta } from "@/lib/cd-oculta";
 import { sanitizarHtmlRolagem } from "@/lib/sanitizar-rolagem";
 import type { Prisma } from "@prisma/client";
 
@@ -197,6 +198,25 @@ function extrairRoladasDoPayload(rolagem: RolagemPayload): Array<{ resultado: nu
   return rolagem.detalhes;
 }
 
+// O pedido de teste desta sessão que a rolagem responde, com a CD (mesmo a escondida).
+async function pedidoRespondido(sessionId: string, testeId: string) {
+  const pedido = await prisma.mensagem.findFirst({
+    where: { id: testeId, sessionId, tipo: "teste" },
+    select: { detalhes: true },
+  });
+  if (!pedido) return null;
+  const d = (pedido.detalhes ?? {}) as { cd?: unknown; cdInterna?: unknown; ocultarCd?: boolean };
+  let cd = d.cd ?? d.cdInterna;
+  if (d.ocultarCd) {
+    const oculta = await prisma.mensagem.findFirst({
+      where: { id: idDaCdOculta(testeId), sessionId: sessaoPrivadaDe(sessionId), tipo: TIPO_CD_OCULTA },
+      select: { detalhes: true },
+    });
+    cd = (oculta?.detalhes as { cd?: unknown } | null)?.cd ?? cd;
+  }
+  return { cd: typeof cd === "number" ? cd : null, ocultarCd: d.ocultarCd === true };
+}
+
 export async function registrarRolagem(
   sessionId: string,
   nome: string,
@@ -238,6 +258,13 @@ export async function registrarRolagem(
   const privada = rolagem.somenteNarrador === true;
   if (privada && !acesso.narrador) {
     throw new Error("Só o narrador da mesa pode fazer rolagens privadas.");
+  }
+  // Resposta a um pedido de teste: quem diz se passou é o servidor, que sabe a CD.
+  const pedido = !privada && rolagem.solicitacaoTesteId ? await pedidoRespondido(sessionId, rolagem.solicitacaoTesteId) : null;
+  if (pedido) {
+    rolagem.cd = pedido.ocultarCd ? null : pedido.cd;
+    rolagem.sucesso =
+      rolagem.ocultarResultado || pedido.cd === null || rolagem.total === null ? null : rolagem.total >= pedido.cd;
   }
   // Rolagem privada vai pra sessão à parte: o chat dos jogadores não a lista nem a assina.
   const sessaoDaMensagem = privada ? sessaoPrivadaDe(sessionId) : sessionId;
@@ -302,40 +329,17 @@ export async function registrarRolagem(
     },
   });
 
-  if (!privada && rolagem.solicitacaoTesteId && rolagem.alvoNome) {
-    const solicitacao = await prisma.mensagem.findUnique({
-      where: { id: rolagem.solicitacaoTesteId },
-      select: { detalhes: true, sessionId: true, tipo: true },
-    });
-    // Só responde a pedido de teste desta mesma sessão.
-    const valida = solicitacao && solicitacao.sessionId === sessionId && solicitacao.tipo === "teste";
-    const detalhesSolicitacao = ((valida ? solicitacao.detalhes : null) as {
-      statusPorNome?: Record<string, string>;
-      pericia?: string | null;
-      cd?: number | null;
-      privacidadeCd?: boolean;
-      privacidadeResultado?: boolean;
-      alvos?: string[] | "TODOS";
-      alvosNomes?: string[];
-    } | null) ?? null;
-
-    if (detalhesSolicitacao) {
-      const statusAtualizado = obterStatusTeste(rolagem, {
-        rolls: extrairRoladasDoPayload(rolagem),
-      });
-      await prisma.mensagem.update({
-        where: { id: rolagem.solicitacaoTesteId },
-        data: {
-          detalhes: {
-            ...detalhesSolicitacao,
-            statusPorNome: {
-              ...(detalhesSolicitacao.statusPorNome || {}),
-              [rolagem.alvoNome]: statusAtualizado,
-            },
-          } as Prisma.InputJsonValue,
-        },
-      });
-    }
+  if (pedido && rolagem.alvoNome) {
+    const situacao = obterStatusTeste(rolagem, { rolls: extrairRoladasDoPayload(rolagem) });
+    // Num passo só no banco: duas respostas juntas não apagam uma à outra.
+    await prisma.$executeRaw`
+      update mensagens
+      set detalhes = jsonb_set(
+        detalhes,
+        '{statusPorNome}',
+        coalesce(detalhes->'statusPorNome', '{}'::jsonb) || jsonb_build_object(${rolagem.alvoNome}::text, ${situacao}::text)
+      )
+      where id = ${rolagem.solicitacaoTesteId}`;
   }
 
   return serializarMensagem(nova);

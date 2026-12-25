@@ -11,6 +11,7 @@ import type { Acesso } from "@/lib/diario/visibilidade";
 import type { DadosWiki, NotaCitanteDTO } from "@/lib/diario-wiki";
 import type { ContextoRico } from "@/components/descricao-rica/atomos";
 import type { ConfigMencao } from "@/lib/diario-mencao";
+import type { EnderecoWiki } from "./endereco";
 
 export type Wiki = {
   mesaId: string;
@@ -26,6 +27,7 @@ export type Wiki = {
   // Categoria da página (ou a genérica, para página sem categoria ainda).
   categoria: (id: string | null) => CategoriaDTO;
   nomeAutor: (id: string) => string;
+  endereco: EnderecoWiki;
   abrir: (id: string | null) => void;
   // Vai à linha do tempo e destaca o item (sessão ou acontecimento).
   verNaLinha: (id: string) => void;

@@ -1981,9 +1981,22 @@
   font: inherit;
   font-size: 0.78rem;
 }
+/* Impressão: só a imagem do quadro, inteira, numa página. */
+.qt-impressao {
+  display: none;
+}
 @media print {
-  .qv, .qt-barra, .qt-direita, .qg, .qt-gaveta-abrir, .react-flow__controls, .react-flow__minimap {
+  body:has(> .qt-impressao) > :not(.qt-impressao) {
     display: none !important;
+  }
+  .qt-impressao {
+    display: block;
+  }
+  .qt-impressao img {
+    display: block;
+    max-width: 100%;
+    max-height: 96vh;
+    margin: 0 auto;
   }
 }
 
@@ -2022,6 +2035,11 @@
   font-size: 0.84rem;
   font-weight: 500;
   pointer-events: none;
+}
+.qt-toast--rede {
+  top: 106px;
+  border-color: color-mix(in srgb, var(--warning) 60%, var(--border));
+  background: color-mix(in srgb, var(--warning) 14%, var(--bg-card));
 }
 .ql-esvaziar {
   padding: 3px 9px;

@@ -225,6 +225,7 @@ function TextoEditavel({ cartao, classe, placeholder, linhaUnica = false }: { ca
 function EditorTexto({ cartao, classe, placeholder, linhaUnica }: { cartao: CartaoDTO; classe: string; placeholder: string; linhaUnica: boolean }) {
   const ctx = useQuadro();
   const [valor, setValor] = useState(cartao.texto);
+  const [partida] = useState(cartao.texto);
   const descartar = useRef(false);
   const area = useRef<HTMLTextAreaElement>(null);
 
@@ -256,7 +257,8 @@ function EditorTexto({ cartao, classe, placeholder, linhaUnica }: { cartao: Cart
       placeholder={placeholder}
       onChange={(e) => setValor(e.target.value)}
       onBlur={() => {
-        if (!descartar.current) ctx.salvarTexto(cartao.id, valor);
+        // Nada mudou aqui: não desfaz o que outra pessoa escreveu enquanto o cartão estava aberto.
+        if (!descartar.current && valor !== partida) ctx.salvarTexto(cartao.id, valor);
         ctx.editar(null);
       }}
       onKeyDown={(e) => {

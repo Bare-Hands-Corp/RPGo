@@ -37,14 +37,16 @@ export function texto(v: unknown, max: number, rotulo: string): string {
   return t;
 }
 
-export async function paginaEditavel(acesso: Acesso, mesaId: string, id: string) {
-  const f = await prisma.diarioFicha.findFirst({ where: { id, mesaId } });
+// Dentro de uma transação (`tx`), trava a linha: a leitura é a versão que será trocada.
+export async function paginaEditavel(acesso: Acesso, mesaId: string, id: string, tx?: Prisma.TransactionClient) {
+  if (tx) await tx.$executeRaw`select 1 from diario_fichas where id = ${id} for update`;
+  const f = await (tx ?? prisma).diarioFicha.findFirst({ where: { id, mesaId } });
   if (!f || !podeEditar(acesso, f)) throw new ErroDeUso("Página não encontrada.");
   return f;
 }
 
-export async function categoriaDaMesa(mesaId: string, id: string) {
-  const c = await prisma.diarioCategoria.findFirst({ where: { id, mesaId } });
+export async function categoriaDaMesa(mesaId: string, id: string, tx: Prisma.TransactionClient = prisma) {
+  const c = await tx.diarioCategoria.findFirst({ where: { id, mesaId } });
   if (!c) throw new ErroDeUso("Categoria não encontrada.");
   return c;
 }

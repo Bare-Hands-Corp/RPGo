@@ -1896,9 +1896,28 @@
     width: 100%;
     border-radius: 12px 12px 0 0;
   }
-  .chat-messages {
-    height: clamp(200px, calc(100vh - 190px), 620px);
-    height: clamp(200px, calc(100dvh - 190px), 620px);
+  /* Aberta: a tela toda, com a conversa esticada até o campo de escrever. */
+  .bandeja:not(.collapsed) {
+    inset: 0 !important;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .bandeja:not(.collapsed) .bandeja-header {
+    border-radius: 0;
+  }
+  .bandeja:not(.collapsed) .bandeja-body {
+    max-height: none;
+  }
+  .bandeja:not(.collapsed) .painel-conversa,
+  .bandeja:not(.collapsed) .chat-lista {
+    flex: 1;
+    min-height: 0;
+  }
+  .bandeja:not(.collapsed) .chat-messages {
+    height: 100%;
   }
   /* Abaixo de 16px o iOS dá zoom ao focar o campo. */
   .chat-input-row input {
@@ -2062,6 +2081,7 @@
 
 /* ─── Aviso de teste pedido (jogador) ──────────────────────────────── */
 .aba-badge.teste-pendente {
+  grid-auto-flow: column;
   gap: 3px;
   background: var(--info);
   animation: teste-pulso 1.6s ease-in-out infinite;

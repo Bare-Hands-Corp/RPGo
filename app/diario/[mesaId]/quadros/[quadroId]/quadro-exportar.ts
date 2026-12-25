@@ -1,117 +1,94 @@
 "use client";
 
-import type { CartaoDTO, LigacaoDTO } from "@/lib/diario-quadro-tipos";
+// O quadro inteiro como imagem: o que está desenhado, em tamanho real, sem barras nem alças.
 
-export type ItemExportavel = {
-  cartao: CartaoDTO;
-  rotulo: string;
-};
+import { toBlob } from "html-to-image";
+import { cssDasFontes, nomeDoArquivo } from "@/components/carta/exportar";
+import type { Retangulo } from "@/lib/diario-quadro-geo";
 
-/**
- * Renderiza os cartões e ligações visíveis em um canvas 2D e baixa como PNG.
- * Desacoplado do DOM do React Flow para funcionar de forma determinística em qualquer zoom.
- */
-export function exportarQuadroPNG(
-  nomeQuadro: string,
-  itens: readonly ItemExportavel[],
-  ligacoes: readonly Pick<LigacaoDTO, "deId" | "paraId" | "rotulo">[],
-) {
-  if (itens.length === 0) return;
+const MARGEM = 48;
+// Limites de canvas que todo navegador aceita (o do iPhone é o menor).
+const LADO_MAXIMO = 8192;
+const AREA_MAXIMA = 16_000_000;
+const TRANSPARENTE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-  const padding = 48;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
+// O que só serve para mexer no quadro.
+const FORA = ["react-flow__handle", "react-flow__resize-control", "react-flow__nodesselection", "qn-placeholder", "qc"];
+const semControles = (n: Node) => !(n instanceof HTMLElement && FORA.some((c) => n.classList.contains(c)));
 
-  const porId = new Map<string, ItemExportavel>();
-  for (const item of itens) {
-    porId.set(item.cartao.id, item);
-    minX = Math.min(minX, item.cartao.x);
-    minY = Math.min(minY, item.cartao.y);
-    maxX = Math.max(maxX, item.cartao.x + item.cartao.largura);
-    maxY = Math.max(maxY, item.cartao.y + item.cartao.altura);
+const espera = (ms: number) => new Promise<void>((ok) => window.setTimeout(ok, ms));
+
+function fundoDe(el: HTMLElement): string {
+  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
+    const cor = getComputedStyle(e).backgroundColor;
+    if (cor && cor !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(cor)) return cor;
   }
-
-  const largura = Math.min(4096, Math.max(600, Math.ceil(maxX - minX + padding * 2)));
-  const altura = Math.min(4096, Math.max(400, Math.ceil(maxY - minY + padding * 2)));
-  const escala = Math.min(1, 4096 / Math.max(maxX - minX + padding * 2, maxY - minY + padding * 2, 1));
-
-  const canvas = document.createElement("canvas");
-  canvas.width = largura;
-  canvas.height = altura;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const cs = getComputedStyle(document.documentElement);
-  const bg = cs.getPropertyValue("--bg-page").trim() || "#141418";
-  const cardBg = cs.getPropertyValue("--bg-card").trim() || "#1e1e24";
-  const border = cs.getPropertyValue("--border").trim() || "#3a3a45";
-  const textMain = cs.getPropertyValue("--text-main").trim() || "#f1f1f4";
-  const textSec = cs.getPropertyValue("--text-sec").trim() || "#a1a1b5";
-
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, largura, altura);
-  ctx.save();
-  ctx.scale(escala, escala);
-  ctx.translate(-minX + padding, -minY + padding);
-
-  // Ligações
-  ctx.strokeStyle = textSec;
-  ctx.lineWidth = 2;
-  ctx.font = "12px Inter, sans-serif";
-  for (const l of ligacoes) {
-    const de = porId.get(l.deId)?.cartao;
-    const para = porId.get(l.paraId)?.cartao;
-    if (!de || !para) continue;
-    const x1 = de.x + de.largura / 2;
-    const y1 = de.y + de.altura / 2;
-    const x2 = para.x + para.largura / 2;
-    const y2 = para.y + para.altura / 2;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    if (l.rotulo) {
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      const w = ctx.measureText(l.rotulo).width + 14;
-      ctx.fillStyle = cardBg;
-      ctx.fillRect(mx - w / 2, my - 10, w, 20);
-      ctx.strokeRect(mx - w / 2, my - 10, w, 20);
-      ctx.fillStyle = textMain;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(l.rotulo, mx, my);
-    }
-  }
-
-  // Cartões (molduras primeiro)
-  const ordenados = [...itens].sort((a, b) => (a.cartao.tipo === "moldura" ? -1 : b.cartao.tipo === "moldura" ? 1 : 0));
-  for (const { cartao: c, rotulo } of ordenados) {
-    ctx.fillStyle = c.tipo === "moldura" ? "transparent" : cardBg;
-    ctx.strokeStyle = border;
-    ctx.lineWidth = c.tipo === "moldura" ? 2 : 1.5;
-    ctx.fillRect(c.x, c.y, c.largura, c.altura);
-    ctx.strokeRect(c.x, c.y, c.largura, c.altura);
-
-    ctx.fillStyle = textMain;
-    ctx.font = "600 13px Inter, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    const texto = rotulo.slice(0, 64);
-    ctx.fillText(texto, c.x + 10, c.y + 10, Math.max(20, c.largura - 20));
-  }
-
-  ctx.restore();
-  const link = document.createElement("a");
-  link.download = `${nomeQuadro.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "quadro"}.png`;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
+  return "white";
 }
 
-/** Dispara a impressão do navegador configurada para salvar o quadro em PDF. */
-export function exportarQuadroPDF() {
+// Cartões fora da tela acabaram de entrar no desenho: espera o React Flow medi-los e as imagens chegarem.
+async function desenhoPronto(viewport: HTMLElement) {
+  for (let i = 0; i < 60; i++) {
+    await espera(50);
+    const nos = [...viewport.querySelectorAll<HTMLElement>(".react-flow__node")];
+    if (nos.every((n) => n.style.visibility !== "hidden")) break;
+  }
+  const imagens = [...viewport.querySelectorAll("img")].filter((i) => i.getAttribute("src"));
+  await Promise.race([Promise.all(imagens.map((i) => i.decode().catch(() => {}))), espera(8000)]);
+}
+
+/** Desenha o retângulo `limites` do quadro (em coordenadas dele) e devolve um PNG. */
+export async function quadroComoImagem(raiz: HTMLElement, limites: Retangulo): Promise<Blob> {
+  const viewport = raiz.querySelector<HTMLElement>(".react-flow__viewport");
+  if (!viewport) throw new Error("Quadro não encontrado.");
+  await desenhoPronto(viewport);
+  const largura = Math.ceil(limites.largura + MARGEM * 2);
+  const altura = Math.ceil(limites.altura + MARGEM * 2);
+  const blob = await toBlob(viewport, {
+    width: largura,
+    height: altura,
+    pixelRatio: Math.min(2, LADO_MAXIMO / largura, LADO_MAXIMO / altura, Math.sqrt(AREA_MAXIMA / (largura * altura))),
+    backgroundColor: fundoDe(raiz),
+    style: { width: `${largura}px`, height: `${altura}px`, transform: `translate(${MARGEM - limites.x}px, ${MARGEM - limites.y}px) scale(1)` },
+    filter: semControles,
+    fontEmbedCSS: await cssDasFontes(),
+    // Imagem de site que não deixa copiar: fica o espaço dela, sem derrubar o resto.
+    imagePlaceholder: TRANSPARENTE,
+    includeQueryParams: true,
+  });
+  if (!blob) throw new Error("Não foi possível gerar a imagem.");
+  return blob;
+}
+
+export function baixarImagem(blob: Blob, nomeQuadro: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.download = `${nomeDoArquivo(nomeQuadro)}.png`;
+  link.href = url;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Abre a impressão (que também salva em PDF) só com a imagem do quadro, numa página. */
+export async function imprimirImagem(blob: Blob) {
+  document.querySelector(".qt-impressao")?.remove();
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const folha = document.createElement("div");
+  folha.className = "qt-impressao";
+  const pagina = document.createElement("style");
+  pagina.textContent = `@page { size: ${img.naturalWidth >= img.naturalHeight ? "landscape" : "portrait"}; margin: 8mm; }`;
+  folha.append(pagina, img);
+  document.body.append(folha);
+  window.addEventListener(
+    "afterprint",
+    () => {
+      folha.remove();
+      URL.revokeObjectURL(url);
+    },
+    { once: true },
+  );
   window.print();
 }
