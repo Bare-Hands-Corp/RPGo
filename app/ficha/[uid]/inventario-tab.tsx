@@ -57,6 +57,15 @@ import {
 import { empilharD20, empilharRolagem, rolarCuras } from "@/lib/empilhar-rolagem";
 import { juntarTipoNoDano, juntarTipos, separarTipoDoDano, tiposDoDano } from "@/lib/dano";
 import {
+  CartaNaGrade,
+  MenuCarta,
+  ModalCartaFicha,
+  useVisao,
+  type CartaAberta,
+} from "@/components/carta/na-ficha";
+import { cartaDeItem, type ContextoCartas, type ItemCarta } from "@/components/carta/conversores";
+import { useCatalogoTiposCompleto } from "@/components/tipos-dano/tipos-dano";
+import {
   ChipEfeito,
   FormulaContext,
   AcoesDaFichaContext,
@@ -1052,10 +1061,145 @@ export function InventarioTab({
   const favoritos = filtrando ? [] : visiveis.filter((i) => i.favorito);
   const nasSecoes = filtrando ? visiveis : visiveis.filter((i) => !i.favorito);
 
+  const [visao] = useVisao();
+  const [cartaAbertaId, setCartaAbertaId] = useState<string | null>(null);
+  const cartasVisiveis: { id: string; aberta: CartaAberta }[] = [];
+  const catalogoTiposCartas = useCatalogoTiposCompleto();
+  const ctxCartas = useMemo<ContextoCartas>(
+    () => ({
+      personagem: "",
+      recursos: Object.fromEntries(recursos.map((r) => [r.id, r.nome])),
+      tiposDano: catalogoTiposCartas,
+      habilidades: {},
+      itens: {},
+    }),
+    [recursos, catalogoTiposCartas],
+  );
+
   // Filtrando, a lista está incompleta: não arrasta.
-  const card = (item: Item, arrasta: boolean) => (
-    <CardItem
-      key={item.id}
+  const card = (item: Item, arrasta: boolean, chavePrefixo = "") => {
+    const chave = `${chavePrefixo}${item.id}`;
+    if (visao === "cartas") {
+      const efeitos = lerEfeitos(item.efeitos);
+      const nEquipado = efeitos.filter((e) => !efeitoInstantaneo(e)).length;
+      const conc = concedidosPorItem.get(item.id);
+      const nConcedido = (conc?.acoes.length ?? 0) + (conc?.habilidades.length ?? 0);
+      const equipavel = item.tipo === "arma" || item.tipo === "armadura" || nEquipado > 0 || nConcedido > 0;
+      const usavel = efeitos.some(efeitoInstantaneo);
+      const qtd = Math.max(0, quantidadeDe(item) - gastoMunicao(item.id));
+      const carta = cartaDeItem(
+        {
+          id: item.id,
+          nome: item.nome,
+          descricao: item.descricao,
+          tipo: item.tipo,
+          categoria: item.categoria,
+          quantidade: qtd,
+          peso: Number(item.peso) || 0,
+          dano: item.dano,
+          danoBonus: item.danoBonus,
+          ca: item.ca,
+          alcanceMetros: item.alcanceMetros,
+          equipado: item.equipado,
+          propriedades: item.propriedades,
+        } satisfies ItemCarta,
+        ctxCartas,
+      );
+      const usarItemCarta: CartaAberta["usar"] = usavel
+        ? { onUsar: () => usar(item), rotulo: "Usar", icone: "fa-hand-sparkles", desabilitado: qtd <= 0 }
+        : equipavel
+          ? {
+              onUsar: () => toggleEquipar(item),
+              rotulo: item.equipado ? "Desequipar" : "Equipar",
+              icone: item.equipado ? "fa-shield-halved" : "fa-check",
+            }
+          : undefined;
+      const abertaObj: CartaAberta = {
+        carta,
+        usar: usarItemCarta,
+        onEditar: () => abrirEdit(item),
+      };
+      cartasVisiveis.push({ id: chave, aberta: abertaObj });
+      return (
+        <CartaNaGrade
+          key={chave}
+          carta={carta}
+          travada={equipavel && !item.equipado && (nEquipado > 0 || nConcedido > 0)}
+          onAbrir={() => setCartaAbertaId(chave)}
+          reordenar={
+            arrasta && !filtrando && !ehTemporario(item.id)
+              ? {
+                  item: reordenar.item(item.id),
+                  alca: reordenar.alca(item.id),
+                  vaga: reordenar.vaga(item.id),
+                }
+              : undefined
+          }
+          rodape={
+            <>
+              {usavel && (
+                <button
+                  type="button"
+                  className="hab-usar"
+                  disabled={qtd <= 0}
+                  onClick={() => usar(item)}
+                >
+                  <i className="fas fa-hand-sparkles" /> Usar
+                </button>
+              )}
+              {equipavel && (
+                <button
+                  type="button"
+                  className={`ficha-carta-icone${item.equipado ? " ativo" : ""}`}
+                  title={item.equipado ? "Desequipar" : "Equipar"}
+                  onClick={() => toggleEquipar(item)}
+                >
+                  <i className={`fas ${item.equipado ? "fa-check-circle" : "fa-shield-halved"}`} />{" "}
+                  {item.equipado ? "Equipado" : "Equipar"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="ficha-carta-icone"
+                title="Diminuir quantidade"
+                aria-label={`Diminuir quantidade de ${item.nome}`}
+                disabled={qtd <= 0}
+                onClick={() => mudarQuantidade(item, -1)}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className="ficha-carta-icone"
+                title="Aumentar quantidade"
+                aria-label={`Aumentar quantidade de ${item.nome}`}
+                onClick={() => mudarQuantidade(item, 1)}
+              >
+                +
+              </button>
+              <MenuCarta
+                itens={[
+                  {
+                    rotulo: item.favorito ? "Desfavoritar" : "Favoritar",
+                    icone: "fa-star",
+                    ativo: item.favorito,
+                    onClick: () => toggleFavorito(item),
+                  },
+                  ...(alvo.temAliados
+                    ? [{ rotulo: "Passar", icone: "fa-share", onClick: () => passar(item) }]
+                    : []),
+                  { rotulo: "Editar", icone: "fa-edit", onClick: () => abrirEdit(item) },
+                  { rotulo: "Apagar", icone: "fa-trash", onClick: () => apagar(item.id), perigo: true },
+                ]}
+              />
+            </>
+          }
+        />
+      );
+    }
+    return (
+      <CardItem
+        key={chave}
       item={item}
       reordenar={
         arrasta && !filtrando && !ehTemporario(item.id)
@@ -1079,7 +1223,8 @@ export function InventarioTab({
       onPassar={() => passar(item)}
       gasto={gastoMunicao(item.id)}
     />
-  );
+    );
+  };
 
   return (
     <ContextoDescricaoCtx.Provider value={contextoBaseRico}>
@@ -1167,7 +1312,7 @@ export function InventarioTab({
           titulo="Destaques"
           contagem={favoritos.length}
         >
-          <div className="action-grid">{favoritos.map((item) => card(item, false))}</div>
+          <div className={visao === "cartas" ? "ficha-cartas-grade" : "action-grid"}>{favoritos.map((item) => card(item, false, "fav-"))}</div>
         </SecaoRecolhivel>
       )}
 
@@ -1185,7 +1330,7 @@ export function InventarioTab({
             forcarAberta={filtrando}
           >
             <div
-              className={`action-grid reordenar-zona${reordenar.recebendo(secao.categoria)}`}
+              className={`${visao === "cartas" ? "ficha-cartas-grade" : "action-grid"} reordenar-zona${reordenar.recebendo(secao.categoria)}`}
               {...reordenar.zona(secao.categoria)}
             >
               {lista.map((item) => card(item, true))}
@@ -1199,6 +1344,20 @@ export function InventarioTab({
       )}
 
       {alvo.modal}
+      <ModalCartaFicha
+        aberta={cartasVisiveis.find((x) => x.id === cartaAbertaId)?.aberta ?? null}
+        onFechar={() => setCartaAbertaId(null)}
+        onNavegar={
+          cartasVisiveis.length > 1 && cartaAbertaId
+            ? (passo) => {
+                const i = cartasVisiveis.findIndex((x) => x.id === cartaAbertaId);
+                if (i >= 0) {
+                  setCartaAbertaId(cartasVisiveis[(i + passo + cartasVisiveis.length) % cartasVisiveis.length].id);
+                }
+              }
+            : undefined
+        }
+      />
 
       {modalAberto && (
         <div className="modal-overlay" onClick={fechar}>

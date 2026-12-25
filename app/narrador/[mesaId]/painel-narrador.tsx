@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MensagemSerializada } from "@/lib/mensagens";
 import type { ResumoPersonagem } from "@/lib/resumo-personagem";
 import { dataParaDias } from "@/lib/calendario/engine";
@@ -8,6 +8,7 @@ import { CopyCodigoBadge } from "./copy-codigo-badge";
 import { NarradorRealtime } from "./realtime-refresher";
 import { Bandeja } from "@/components/bandeja/bandeja";
 import { ThemeButton } from "@/components/temas/theme-button";
+import Link from "next/link";
 import { BotaoVoltar } from "@/components/botao-voltar";
 import { ModalSolicitarTeste } from "./modal-solicitar-teste";
 import { CalendarioRealtime } from "@/app/calendario/[mesaId]/realtime-refresher";
@@ -87,6 +88,20 @@ export function NarradorShell({
     setModalTesteAberto(true);
   }
 
+  // Atalho T: pede um teste de qualquer aba, sem sair do que está fazendo.
+  useEffect(() => {
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key.toLowerCase() !== "t" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const alvo = e.target as HTMLElement | null;
+      if (alvo?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      e.preventDefault();
+      setAlvoTeste(null);
+      setModalTesteAberto(true);
+    }
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, []);
+
   const abas: { id: Aba; rotulo: string; icone: string; ponto?: boolean }[] = [
     { id: "visao", rotulo: "Visão geral", icone: "fa-house" },
     { id: "sessao", rotulo: "Sessão", icone: "fa-bolt", ponto: !!sessaoInicial },
@@ -148,6 +163,9 @@ export function NarradorShell({
               dataAtualDias={calendario.dataAtualDias}
               isNarrador
             />
+            <Link href={`/diario/${mesa.id}`} className="narrador-editar" title="Diário de bordo da mesa">
+              <i className="fas fa-book-open" /> <span>Diário</span>
+            </Link>
             <button
               type="button"
               className="narrador-editar"
@@ -246,6 +264,17 @@ export function NarradorShell({
           bannerAtual={mesa.bannerUrl}
           onFechar={() => setEditandoMesa(false)}
         />
+      )}
+
+      {!modalTesteAberto && (
+        <button
+          type="button"
+          className="narrador-pedir-teste"
+          onClick={() => pedirTeste()}
+          title="Pedir um teste (atalho T)"
+        >
+          <i className="fas fa-dice-d20" /> Pedir teste <kbd>T</kbd>
+        </button>
       )}
 
       <ModalSolicitarTeste

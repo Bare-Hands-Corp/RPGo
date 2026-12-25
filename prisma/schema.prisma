@@ -49,6 +49,14 @@ model Mesa {
   calendario   Calendario?
   ameacas      Ameaca[]
   sessoes      Sessao[]
+  diarioFichas DiarioFicha[]
+  diarioNotas  DiarioNota[]
+  diarioQuadros DiarioQuadro[]
+  diarioConfig     DiarioConfig?
+  diarioPedacos    DiarioPedaco[]
+  diarioCategorias DiarioCategoria[]
+  diarioColecoes   DiarioColecao[]
+  diarioLacunas    DiarioLacuna[]
 
   @@map("mesas")
 }
@@ -996,10 +1004,29 @@ model Sessao {
   // aplicação, não no banco — Postgres não tem unique parcial via Prisma puro).
   encerradaEm DateTime? @map("encerrada_em")
 
-  combates Combate[]
-  logs     LogCombate[]
+  // "Sessão 12: A fuga de Enies Lobby". Sessões antigas ficam sem número/título.
+  numero Int?
+  titulo String?
+  // Sessão jogada antes do sistema, registrada só pra organizar o diário (ninguém a
+  // inicia). Não tem data real: a ordem vem do número, e `iniciadaEm` é só pra ordenar.
+  retroativa Boolean @default(false)
+
+  // Diário v3: o pedaço da história (arco, saga…) e o resumo, que qualquer um escreve.
+  pedacoId    String?       @map("pedaco_id")
+  pedaco      DiarioPedaco? @relation(fields: [pedacoId], references: [id], onDelete: SetNull)
+  resumo      Json?
+  resumoTexto String        @default("") @map("resumo_texto")
+  resumoPor   String?       @map("resumo_por")
+  resumoEm    DateTime?     @map("resumo_em")
+  ordemCronica Float?       @map("ordem_cronica") // posta à mão na linha do tempo
+
+  combates    Combate[]
+  logs        LogCombate[]
+  diarioNotas DiarioNota[]
+  diarioCartoes DiarioCartao[]
 
   @@index([mesaId, encerradaEm])
+  @@index([pedacoId])
   @@map("sessoes")
 }
 
@@ -1116,4 +1143,518 @@ model CodigoEmail {
   criadoEm   DateTime @default(now()) @map("criado_em")
 
   @@map("codigos_email")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Diário de bordo. Fica fora do Realtime de propósito (o payload do
+// postgres_changes traria a linha inteira, inclusive notas privadas alheias) e
+// fora da API pública do Supabase: prisma/diario-rls.sql liga o RLS sem
+// políticas. Toda leitura/escrita passa por lib/diario.ts, que checa a permissão.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Personagem, local, item, facção ou pista que o jogador anota.
+model DiarioFicha {
+  id       String @id @default(uuid())
+  mesaId   String @map("mesa_id")
+  mesa     Mesa   @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  autorId  String @map("autor_id") // userId
+
+  tipo      String // personagem | local | item | faccao | pista
+  nome      String
+  apelidos  String[] @default([])
+  retratoUrl String? @map("retrato_url")
+  campos    Json     @default("{}") // status, relacao, visto em…
+  resumo    String   @default("") // descrição rica
+  visibilidade String @default("privada") // privada | publica
+  // Quem mais pode editar a ficha quando ela é pública (além do autor e do
+  // narrador): userIds que o autor autorizou.
+  editores String[] @default([])
+  // Wiki: a página "oculta" só o narrador vê; ao revelar, vira pública e guarda
+  // em que sessão e quando.
+  reveladaSessaoId String?   @map("revelada_sessao_id")
+  reveladaEm       DateTime? @map("revelada_em")
+  // Página criada automaticamente para o personagem de um jogador (Personagem.id, sem FK).
+  personagemId     String?   @unique @map("personagem_id")
+
+  // Diário v3: a página pela categoria (modelo de campos), o lugar na linha do
+  // tempo e o texto no formato do editor. `tipo`, `campos` e `resumo` saem na etapa 7.
+  categoriaId  String?          @map("categoria_id")
+  categoria    DiarioCategoria? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  valores      Json             @default("{}") // { campoId: string | number | string[] }
+  extras       Json             @default("[]") // [[nome, valor]] fora do modelo
+  pedacoId     String?          @map("pedaco_id")
+  pedaco       DiarioPedaco?    @relation(fields: [pedacoId], references: [id], onDelete: SetNull)
+  dia          Int?             // dataDias (acontecimento)
+  ordemCronica Float?           @map("ordem_cronica")
+  resumoJson   Json?            @map("resumo_json")
+  resumoTexto  String           @default("") @map("resumo_texto")
+
+  criadaEm     DateTime @default(now()) @map("criada_em")
+  atualizadaEm DateTime @updatedAt @map("atualizada_em")
+
+  retratos  DiarioRetrato[]
+  notasWiki DiarioWikiNota[]
+  versoes   DiarioFichaVersao[]
+  camadas   DiarioCamadaPessoal[]
+
+  @@index([mesaId, visibilidade])
+  @@index([mesaId, autorId])
+  @@index([categoriaId])
+  @@index([pedacoId])
+  @@map("diario_fichas")
+}
+
+// Anotações que o autor escolheu mostrar na página pública ("Anotações da mesa").
+model DiarioWikiNota {
+  fichaId String @map("ficha_id")
+  ficha   DiarioFicha @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+  notaId  String @map("nota_id")
+  nota    DiarioNota  @relation(fields: [notaId], references: [id], onDelete: Cascade)
+
+  @@id([fichaId, notaId])
+  @@index([notaId])
+  @@map("diario_wiki_notas")
+}
+
+// Histórico de edições de uma página pública: o estado de antes de cada edição.
+model DiarioFichaVersao {
+  id       String   @id @default(uuid())
+  fichaId  String   @map("ficha_id")
+  ficha    DiarioFicha @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+  editorId String   @map("editor_id")
+  nome     String
+  apelidos String[] @default([])
+  campos   Json     @default("{}")
+  resumo   String   @default("")
+  // A ficha de antes (diário v3). Nulo nas versões antigas.
+  categoriaId String? @map("categoria_id")
+  valores     Json?
+  extras      Json?
+  criadaEm DateTime @default(now()) @map("criada_em")
+
+  @@index([fichaId, criadaEm])
+  @@map("diario_ficha_versoes")
+}
+
+// Vários retratos por página de entidade (o primeiro por `ordem` é o principal).
+model DiarioRetrato {
+  id      String       @id @default(uuid())
+  fichaId String       @map("ficha_id")
+  ficha   DiarioFicha  @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+  url     String
+  legenda String       @default("")
+  ordem   Int          @default(0)
+  criadoEm DateTime    @default(now()) @map("criado_em")
+
+  @@index([fichaId, ordem])
+  @@map("diario_retratos")
+}
+
+// "capitão de", "aliado de", "membro de"…: de uma entidade para outra. Vale pra
+// quem pode ler a entidade de origem (e a de destino).
+model DiarioRelacao {
+  id     String @id @default(uuid())
+  mesaId String @map("mesa_id")
+  deId   String @map("de_id")
+  verbo  String
+  paraId String @map("para_id")
+  // Verbo visto do outro lado ("filho(a) de"); null nas antigas (deduzido do catálogo).
+  volta   String?
+  autorId String? @map("autor_id")
+  criadaEm     DateTime @default(now()) @map("criada_em")
+  atualizadaEm DateTime @default(now()) @updatedAt @map("atualizada_em")
+
+  fatosEmQuadros DiarioQuadroFato[]
+
+  // Criado no SQL só quando não há duplicatas (prisma/diario-v3.sql).
+  @@unique([mesaId, deId, paraId, verbo], map: "diario_relacoes_mesa_de_para_verbo_key")
+  @@index([mesaId, deId])
+  @@index([paraId])
+  @@map("diario_relacoes")
+}
+
+// Um momento que só o jogador nomeou ([[Festival da Lua]] sem evento no calendário).
+model DiarioMarco {
+  id      String @id @default(uuid())
+  mesaId  String @map("mesa_id")
+  autorId String @map("autor_id")
+  nome    String
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@index([mesaId, autorId])
+  @@map("diario_marcos")
+}
+
+// O caderno de cada jogador numa mesa: hoje só a cor da capa (#rrggbb).
+model DiarioCaderno {
+  mesaId  String @map("mesa_id")
+  userId  String @map("user_id")
+  capaCor String @map("capa_cor")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@id([mesaId, userId])
+  @@map("diario_cadernos")
+}
+
+// Um trecho de texto rico, sempre ligado a uma sessão (null = "Entre sessões").
+model DiarioNota {
+  id       String  @id @default(uuid())
+  mesaId   String  @map("mesa_id")
+  mesa     Mesa    @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  autorId  String  @map("autor_id")
+  sessaoId String? @map("sessao_id")
+  sessao   Sessao? @relation(fields: [sessaoId], references: [id], onDelete: SetNull)
+
+  diaJogo    Int?    @map("dia_jogo") // dia absoluto do Calendario
+  titulo     String? // opcional: o título que a anotação leva no caderno
+  corpo      String
+  tags       String[] @default([])
+  importante Boolean @default(false)
+  visibilidade String @default("privada")
+
+  // Diário v3. Nota compartilhada continua do autor; `editores` pode editar junto.
+  pedacoId  String?       @map("pedaco_id")
+  pedaco    DiarioPedaco? @relation(fields: [pedacoId], references: [id], onDelete: SetNull)
+  editores  String[]      @default([])
+  resgate   Boolean       @default(false) // escrita no resgate do passado
+  corpoJson Json?         @map("corpo_json")
+  textoPuro String        @default("") @map("texto_puro")
+
+  criadaEm     DateTime @default(now()) @map("criada_em")
+  atualizadaEm DateTime @updatedAt @map("atualizada_em")
+
+  wiki DiarioWikiNota[]
+
+  @@index([mesaId, sessaoId])
+  @@index([pedacoId])
+  @@index([mesaId, autorId])
+  @@map("diario_notas")
+}
+
+// Backlinks: recalculada ao salvar a origem. origemTipo/alvoTipo: ficha | nota | sessao.
+model DiarioMencao {
+  origemTipo String @map("origem_tipo")
+  origemId   String @map("origem_id")
+  alvoTipo   String @map("alvo_tipo")
+  alvoId     String @map("alvo_id")
+
+  @@id([origemTipo, origemId, alvoTipo, alvoId])
+  @@index([alvoTipo, alvoId])
+  @@map("diario_mencoes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Quadros de investigação (diário, F3). Mesmas regras do resto do diário: RLS
+// sem políticas (prisma/diario-rls.sql), fora do Realtime, leitura e escrita só
+// pelo servidor. Permissões puras em lib/diario-quadro-permissao.ts.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Um quadro da mesa por mesa (tipo "mesa", público, sem dono; o índice único
+// parcial existe só no SQL) e os quadros pessoais (tipo "pessoal").
+model DiarioQuadro {
+  id     String @id @default(uuid())
+  mesaId String @map("mesa_id")
+  mesa   Mesa   @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+
+  tipo   String  @default("pessoal") // mesa | pessoal
+  donoId String? @map("dono_id") // userId; null no quadro da mesa
+  nome   String
+
+  // Imagem de fundo: o quadro vira mapa.
+  fundoUrl     String? @map("fundo_url")
+  fundoLargura Int?    @map("fundo_largura")
+  fundoAltura  Int?    @map("fundo_altura")
+
+  // Quadro da mesa: mostra as relações da wiki como fatos (e grava as novas na wiki).
+  sincronizar Boolean @default(false)
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  cartoes   DiarioCartao[]
+  ligacoes  DiarioLigacao[]
+  acessos   DiarioQuadroAcesso[]
+  fatos     DiarioQuadroFato[]
+
+  @@index([mesaId, donoId])
+  @@map("diario_quadros")
+}
+
+// Quadro pessoal compartilhado com uma pessoa (ver ou editar).
+model DiarioQuadroAcesso {
+  quadroId String       @map("quadro_id")
+  quadro   DiarioQuadro @relation(fields: [quadroId], references: [id], onDelete: Cascade)
+  userId   String       @map("user_id")
+  nivel    String       @default("ver") // ver | editar
+  criadoEm DateTime     @default(now()) @map("criado_em")
+
+  @@id([quadroId, userId])
+  @@index([userId])
+  @@map("diario_quadro_acessos")
+}
+
+model DiarioCartao {
+  id       String       @id @default(uuid())
+  quadroId String       @map("quadro_id")
+  quadro   DiarioQuadro @relation(fields: [quadroId], references: [id], onDelete: Cascade)
+  autorId  String       @map("autor_id")
+
+  tipo    String // postit | pagina | nota | sessao | imagem | moldura | texto
+  formato String @default("cartao") // cartao | alfinete (no mapa)
+  x       Float  @default(0)
+  y       Float  @default(0)
+  largura Float  @default(200)
+  altura  Float  @default(120)
+  z       Int    @default(0)
+  cor     String @default("amarelo")
+  texto   String @default("") // post-it, título da moldura, texto solto, legenda da imagem
+  // Formatação do texto do cartão (nulo = tamanho padrão do tipo).
+  fonteTamanho Int?    @map("fonte_tamanho")
+  alinhamento  String  @default("esquerda") // esquerda | centro | direita
+  corTexto     String  @default("padrao") @map("cor_texto") // padrao | nome de cor do cartão
+  negrito      Boolean @default(false)
+  refId   String? @map("ref_id") // ficha, nota ou sessão (sem FK: pode deixar de existir)
+  url     String? // imagem
+
+  // Diário v3: teoria (status e votos), alfinete dentro de um mapa, itálico e o
+  // dia no mundo (linha do tempo do quadro). Página: no máximo uma vez por quadro
+  // (índice parcial só no SQL).
+  status  String? // aberta | confirmada | descartada
+  paiId   String? @map("pai_id")
+  italico Boolean @default(false)
+  dia     Int?
+
+  // Sessão em que o cartão nasceu (camadas por sessão).
+  sessaoId String? @map("sessao_id")
+  sessao   Sessao? @relation(fields: [sessaoId], references: [id], onDelete: SetNull)
+
+  // Quadro da mesa: o narrador pode esconder; "revelar" guarda a sessão.
+  oculto           Boolean   @default(false)
+  reveladoSessaoId String?   @map("revelado_sessao_id")
+  reveladoEm       DateTime? @map("revelado_em")
+
+  // Lixeira: preenchido = apagado (some de vez depois de alguns dias).
+  apagadoEm  DateTime? @map("apagado_em")
+  apagadoPor String?   @map("apagado_por")
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  saindo   DiarioLigacao[] @relation("LigacaoDe")
+  chegando DiarioLigacao[] @relation("LigacaoPara")
+  votos    DiarioVoto[]
+
+  @@index([quadroId, apagadoEm])
+  @@index([refId])
+  @@index([sessaoId])
+  @@index([paiId])
+  @@map("diario_cartoes")
+}
+
+model DiarioLigacao {
+  id       String       @id @default(uuid())
+  quadroId String       @map("quadro_id")
+  quadro   DiarioQuadro @relation(fields: [quadroId], references: [id], onDelete: Cascade)
+  deId     String       @map("de_id")
+  de       DiarioCartao @relation("LigacaoDe", fields: [deId], references: [id], onDelete: Cascade)
+  paraId   String       @map("para_id")
+  para     DiarioCartao @relation("LigacaoPara", fields: [paraId], references: [id], onDelete: Cascade)
+  autorId  String       @map("autor_id")
+
+  rotulo String  @default("")
+  cor    String  @default("cinza") // vermelho | azul | verde | cinza
+  traco  String  @default("continuo") // continuo | tracejado | pontilhado
+  seta   Boolean @default(false) // substituído por `direcao` (sai na etapa 7)
+
+  // Diário v3.
+  tipo      String  @default("livre") // livre | teoria | fato
+  status    String?
+  direcao   String  @default("nenhuma") // nenhuma | ida | volta | ambas
+  volta     String? // rótulo visto do outro lado
+  pontoDe   String? @map("ponto_de") // t | r | b | l (null = automático)
+  pontoPara String? @map("ponto_para")
+  rotuloDx  Float   @default(0) @map("rotulo_dx")
+  rotuloDy  Float   @default(0) @map("rotulo_dy")
+
+  oculto           Boolean   @default(false)
+  reveladoSessaoId String?   @map("revelado_sessao_id")
+  reveladoEm       DateTime? @map("revelado_em")
+  apagadoEm        DateTime? @map("apagado_em")
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@index([quadroId, apagadoEm])
+  @@index([deId])
+  @@index([paraId])
+  @@map("diario_ligacoes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Diário v3 (docs/plano-diario-v3.md). SQL em prisma/diario-v3.sql e
+// prisma/diario-v3-rls.sql (RLS sem políticas, fora do Realtime). Regras puras
+// em lib/diario/.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Como a mesa chama os pedaços da história (Arco, Saga, Capítulo…).
+model DiarioConfig {
+  mesaId            String   @id @map("mesa_id")
+  mesa              Mesa     @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  separadorSingular String   @default("Arco") @map("separador_singular")
+  separadorPlural   String   @default("Arcos") @map("separador_plural")
+  separadorGenero   String   @default("m") @map("separador_genero") // m | f
+  atualizadoEm      DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  @@map("diario_config")
+}
+
+model DiarioPedaco {
+  id          String    @id @default(uuid())
+  mesaId      String    @map("mesa_id")
+  mesa        Mesa      @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  titulo      String
+  cor         String?
+  ordem       Float     @default(0)
+  resumo      Json?
+  resumoTexto String    @default("") @map("resumo_texto")
+  resumoPor   String?   @map("resumo_por")
+  resumoEm    DateTime? @map("resumo_em")
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  sessoes Sessao[]
+  fichas  DiarioFicha[]
+  notas   DiarioNota[]
+  lacunas DiarioLacuna[]
+
+  @@index([mesaId, ordem])
+  @@map("diario_pedacos")
+}
+
+// Categoria de página com o modelo de campos (lib/diario/modelos.ts).
+model DiarioCategoria {
+  id        String  @id @default(uuid())
+  mesaId    String  @map("mesa_id")
+  mesa      Mesa    @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  chave     String  // estável ("personagem"); o nome pode mudar
+  nome      String
+  plural    String
+  icone     String  @default("fa-tag")
+  cor       String  @default("#55577a")
+  campos    Json    @default("[]")
+  ordem     Float   @default(0)
+  deFabrica Boolean @default(false) @map("de_fabrica")
+
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  fichas   DiarioFicha[]
+  colecoes DiarioColecao[]
+
+  @@unique([mesaId, chave])
+  @@map("diario_categorias")
+}
+
+// "O que eu sei": a parte de uma pessoa numa página comum (lê o dono e o narrador).
+model DiarioCamadaPessoal {
+  fichaId      String      @map("ficha_id")
+  ficha        DiarioFicha @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+  userId       String      @map("user_id")
+  texto        Json?
+  textoPuro    String      @default("") @map("texto_puro")
+  atualizadoEm DateTime    @default(now()) @updatedAt @map("atualizado_em")
+
+  @@id([fichaId, userId])
+  @@index([userId])
+  @@map("diario_camada_pessoal")
+}
+
+// Filtro salvo com nome dentro de uma categoria ("Marinha", "Piratas gigantes").
+model DiarioColecao {
+  id          String           @id @default(uuid())
+  mesaId      String           @map("mesa_id")
+  mesa        Mesa             @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  autorId     String           @map("autor_id")
+  nome        String
+  categoriaId String?          @map("categoria_id")
+  categoria   DiarioCategoria? @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+  filtros     Json             @default("{}")
+  ordem       Float            @default(0)
+  criadoEm    DateTime         @default(now()) @map("criado_em")
+
+  @@index([mesaId])
+  @@map("diario_colecoes")
+}
+
+// Pergunta aberta: o que a mesa esqueceu (fora do jogo), presa a um pedaço.
+model DiarioLacuna {
+  id        String        @id @default(uuid())
+  mesaId    String        @map("mesa_id")
+  mesa      Mesa          @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  pedacoId  String?       @map("pedaco_id")
+  pedaco    DiarioPedaco? @relation(fields: [pedacoId], references: [id], onDelete: SetNull)
+  autorId   String        @map("autor_id")
+  pergunta  String
+  resolvida Boolean       @default(false)
+  criadaEm  DateTime      @default(now()) @map("criada_em")
+
+  respostas DiarioLacunaResposta[]
+
+  @@index([mesaId, pedacoId])
+  @@map("diario_lacunas")
+}
+
+model DiarioLacunaResposta {
+  id       String       @id @default(uuid())
+  lacunaId String       @map("lacuna_id")
+  lacuna   DiarioLacuna @relation(fields: [lacunaId], references: [id], onDelete: Cascade)
+  autorId  String       @map("autor_id")
+  texto    String
+  oficial  Boolean      @default(false)
+  criadaEm DateTime     @default(now()) @map("criada_em")
+
+  @@index([lacunaId])
+  @@map("diario_lacuna_respostas")
+}
+
+// Até onde cada um leu (bolinhas e post-its de mudança no livro do narrador).
+model DiarioLeitura {
+  userId   String   @map("user_id")
+  alvoTipo String   @map("alvo_tipo") // ficha | nota | caderno
+  alvoId   String   @map("alvo_id")
+  lidoEm   DateTime @default(now()) @map("lido_em")
+
+  @@id([userId, alvoTipo, alvoId])
+  @@map("diario_leituras")
+}
+
+model DiarioVoto {
+  cartaoId String       @map("cartao_id")
+  cartao   DiarioCartao @relation(fields: [cartaoId], references: [id], onDelete: Cascade)
+  userId   String       @map("user_id")
+  valor    Int          @db.SmallInt // +1 | -1
+  criadoEm DateTime     @default(now()) @map("criado_em")
+
+  @@id([cartaoId, userId])
+  @@map("diario_votos")
+}
+
+// Como um fato da wiki (relação) aparece num quadro sincronizado.
+model DiarioQuadroFato {
+  quadroId  String        @map("quadro_id")
+  quadro    DiarioQuadro  @relation(fields: [quadroId], references: [id], onDelete: Cascade)
+  relacaoId String        @map("relacao_id")
+  relacao   DiarioRelacao @relation(fields: [relacaoId], references: [id], onDelete: Cascade)
+  pontoDe   String?       @map("ponto_de")
+  pontoPara String?       @map("ponto_para")
+  direcao   String        @default("ida")
+  cor       String?
+  rotuloDx  Float         @default(0) @map("rotulo_dx")
+  rotuloDy  Float         @default(0) @map("rotulo_dy")
+  escondido Boolean       @default(false)
+
+  @@id([quadroId, relacaoId])
+  @@index([relacaoId])
+  @@map("diario_quadro_fatos")
 }

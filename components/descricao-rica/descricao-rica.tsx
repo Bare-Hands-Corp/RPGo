@@ -13,8 +13,12 @@ import {
 import { condicaoNoCatalogo } from "@/lib/condicoes";
 import { linhasDaMecanica, mecanicaDa } from "@/lib/condicoes-mecanica";
 import { formatarMod, modificador } from "@/lib/op-rpg";
+import { dataRelativa } from "@/lib/calendario/engine";
 import {
+  ICONE_REF,
+  TIPOS_MENCAO,
   aparenciaDoAtomo,
+  aparenciaMencao,
   atributoRico,
   cdDaSalvaguarda,
   efeitoDaAcao,
@@ -126,12 +130,58 @@ function NoView({ no, ctx }: { no: Inline; ctx?: ContextoRico }) {
     }
     case "icone":
       return <i className={`fas fa-${no.slug} desc-icone`} aria-hidden="true" data-no={JSON.stringify(no)} />;
+    case "imagem":
+      return (
+        <a className="desc-imagem" href={no.url} target="_blank" rel="noopener noreferrer" data-no={JSON.stringify(no)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={no.url} alt={no.legenda} loading="lazy" />
+          {no.legenda && <span className="desc-imagem-legenda">{no.legenda}</span>}
+        </a>
+      );
     default:
       return <ChipView no={no} ctx={ctx} />;
   }
 }
 
+// Menção do diário: palavra destacada, sem chip. Clicar abre o que ela aponta.
+function MencaoView({ no, ctx }: { no: Extract<Atomo, { t: "ref" }>; ctx?: ContextoRico }) {
+  const m = aparenciaMencao(no, ctx);
+  let texto = m.info?.texto;
+  let selo = m.info?.selo;
+  if (m.novo) {
+    selo = "página nova";
+    texto = "Será criada ao guardar a anotação.";
+  } else if (m.apagada) {
+    selo = "não existe";
+    texto = "Esta página foi apagada. O texto continua aqui.";
+  } else if (no.tipo === "dia") {
+    const dias = Number(no.id);
+    const hoje = ctx?.calendario?.hoje;
+    selo = "Data do calendário";
+    texto = hoje !== undefined && Number.isFinite(dias) ? dataRelativa(dias, hoje) : undefined;
+  }
+  const clicavel = !!ctx?.aoAbrirRef && !m.novo && !m.apagada;
+  const palavra = (
+    <span
+      className={m.classe}
+      data-no={JSON.stringify(no)}
+      tabIndex={clicavel ? 0 : undefined}
+      role={clicavel ? "button" : undefined}
+      onClick={() => clicavel && ctx?.aoAbrirRef?.(no.tipo, no.id)}
+    >
+      {no.nome}
+    </span>
+  );
+  if (ctx?.semDica) return palavra;
+  return (
+    <Tooltip icone={m.info?.icone ?? ICONE_REF[no.tipo]} titulo={m.info?.titulo ?? no.nome} selo={selo} texto={texto}>
+      {palavra}
+    </Tooltip>
+  );
+}
+
 function ChipView({ no, ctx }: { no: Atomo; ctx?: ContextoRico }) {
+  if (no.t === "ref" && TIPOS_MENCAO.has(no.tipo)) return <MencaoView no={no} ctx={ctx} />;
   const ap = aparenciaDoAtomo(no, ctx);
   const estilo = ap.fx ? ap.fx.style : ap.cor ? ({ "--chip-cor": ap.cor } as CSSProperties) : undefined;
   const classeChip = `desc-chip ${ap.classe}${ap.fx ? ` ${ap.fx.className}` : ""}`;
@@ -181,6 +231,15 @@ function ChipView({ no, ctx }: { no: Atomo; ctx?: ContextoRico }) {
       selo: ap.apagada ? "removida" : info?.selo,
       texto: ap.apagada ? "Esta referência foi apagada." : info?.texto,
     };
+    if (no.tipo === "dia") {
+      const dias = Number(no.id);
+      const hoje = ctx?.calendario?.hoje;
+      dica = {
+        titulo: ap.rotulo,
+        selo: "Data do calendário",
+        texto: hoje !== undefined && Number.isFinite(dias) ? dataRelativa(dias, hoje) : undefined,
+      };
+    }
   } else if (no.t === "cond") {
     const c = ctx?.condicoes?.find((x) => x.nome.toLowerCase() === no.nome.toLowerCase());
     const e = ctx?.catalogoCondicoes ? condicaoNoCatalogo(ctx.catalogoCondicoes, no.nome) : null;

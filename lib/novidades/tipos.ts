@@ -1,5 +1,5 @@
 /** Tela onde a mudança aparece: dá a cor da miniatura. */
-export type TelaNovidade = "ficha" | "subficha" | "navio" | "narrador" | "dashboard" | "conta";
+export type TelaNovidade = "ficha" | "subficha" | "navio" | "narrador" | "dashboard" | "conta" | "diario";
 
 /** Parte da tela que o mini-mapa acende. */
 export type ZonaNovidade = "lateral" | "topo" | "conteudo" | "bandeja";

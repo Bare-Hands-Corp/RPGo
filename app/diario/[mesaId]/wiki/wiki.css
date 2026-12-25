@@ -1,0 +1,2540 @@
+/* ─── Wiki v3 (/diario/[mesaId]/wiki) ────────────────────────────────────
+   Veio do protótipo aprovado (app/prototipo/wiki-v3), sem as partes só dele.
+   Menos diegética que o caderno: segue o tema e a tipografia do app (Inter,
+   etiquetas em maiúsculas como .diario-kicker), sem fontes próprias. */
+
+.wv {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px 16px 60px;
+  min-height: 100vh;
+  background: var(--bg-page);
+  color: var(--text-main);
+}
+
+.wv button,
+.wv input,
+.wv select,
+.wv textarea {
+  font-family: inherit;
+}
+
+/* ─── Topo (alinhado ao padrão .diario-topo + .diario-barra) ─── */
+
+.wv-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.wv-voltar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.wv-marca {
+  flex: 1;
+  min-width: 0;
+}
+.wv-marca h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.wv-kicker,
+.wv-rotulo {
+  display: block;
+  font-family: inherit;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-sec);
+}
+.wv-topo-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.wv-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.wv-barra-busca {
+  margin-left: auto;
+}
+.wv-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wv-abas button,
+.wv-aba-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wv-abas button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+  border-color: var(--primary);
+}
+.wv-aba-link:hover,
+.wv-abas button:hover {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+}
+.wv-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.wv-busca {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-sec);
+}
+.wv-busca input {
+  width: 190px;
+  padding: 7px 0;
+  border: none;
+  background: none;
+  color: var(--text-main);
+  font-size: 14px;
+  outline: none;
+}
+.wv-busca-res {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  min-width: 240px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+}
+.wv-busca-res button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-main);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.wv-busca-res button:hover {
+  background: var(--bg-surface);
+}
+.wv-busca-res small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.wv-sep {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-sec);
+}
+.wv-sep select {
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-main);
+}
+
+/* ─── Botões e peças comuns ─── */
+
+.wv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wv-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wv-btn--primario {
+  border-color: var(--text-main);
+  background: var(--text-main);
+  color: var(--bg-card);
+}
+.wv-btn--fino {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.wv-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.wv-btn-texto {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wv-btn-texto:disabled {
+  color: var(--text-sec);
+  cursor: default;
+}
+.wv-espaco {
+  flex: 1;
+}
+.wv-vazio {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--text-sec);
+}
+.wv-vazio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text-sec);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wv-vazio-btn:hover {
+  color: var(--text-main);
+  border-color: var(--text-sec);
+}
+.wv-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.wv-retrato {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Texto e links. */
+.wv-texto p {
+  margin: 0 0 0.6em;
+}
+.wv-texto p:last-child {
+  margin-bottom: 0;
+}
+.wv-link {
+  color: var(--cor);
+  font-weight: 600;
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 100% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.wv-link:hover {
+  background-size: 100% 2px;
+}
+.wv-link--oculto {
+  opacity: 0.7;
+  border-bottom: 1px dashed currentColor;
+  background-image: none;
+}
+.wv-link--fechado {
+  color: inherit;
+  font-weight: 400;
+  border-bottom: 1px dotted var(--text-sec);
+  cursor: help;
+}
+
+.wv-editor {
+  margin: 8px 0;
+}
+.wv-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+}
+.wv-editor-pe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.wv-editor-pe small {
+  font-size: 11px;
+  color: var(--text-sec);
+}
+@keyframes wv-sobe {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ─── Crônica ─── */
+
+.wv-cronica {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 28px;
+}
+.wv-sumario {
+  position: sticky;
+  top: 86px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wv-sumario a {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--cor);
+  border-radius: 0 6px 6px 0;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+.wv-sumario a:hover {
+  background: var(--bg-card);
+}
+.wv-sumario a b {
+  color: var(--cor);
+  font-family: inherit;
+}
+.wv-sumario .wv-btn {
+  margin-top: 12px;
+  align-self: flex-start;
+}
+.wv-nota-lateral {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-sec);
+}
+
+.wv-linha {
+  min-width: 0;
+}
+.wv-pedaco {
+  position: relative;
+  margin-bottom: 36px;
+  scroll-margin-top: 90px;
+}
+.wv-pedaco-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid var(--cor);
+}
+.wv-pedaco-num {
+  width: 100%;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cor);
+}
+.wv-pedaco-cab h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.wv-selo-antes {
+  padding: 2px 8px;
+  border: 1px dashed var(--cor);
+  border-radius: 999px;
+  color: var(--cor);
+  font-family: inherit;
+  font-size: 11px;
+}
+.wv-resumo-pedaco {
+  margin: 12px 0 4px;
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.6;
+  font-style: italic;
+}
+.wv-assinatura {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--text-sec);
+}
+
+.wv-itens {
+  position: relative;
+  margin: 16px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+/* A linha vertical da Crônica. */
+.wv-itens::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 15px;
+  width: 2px;
+  background: color-mix(in srgb, var(--cor) 45%, var(--border));
+}
+.wv-item-wrap {
+  position: relative;
+}
+.wv-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+  padding: 10px 0;
+  border-radius: 10px;
+  scroll-margin-top: 100px;
+  transition: background 0.4s;
+}
+.wv-no {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 2px;
+  font-family: inherit;
+  font-weight: 700;
+}
+.wv-no--sessao {
+  border: 2px solid var(--cor);
+  border-radius: 50%;
+  background: var(--bg-page);
+  color: var(--cor);
+  font-size: 13px;
+}
+.wv-item--vivo .wv-no--sessao {
+  border-color: #c0392b;
+  color: #c0392b;
+  box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.15);
+}
+.wv-no--evento::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background: var(--cor);
+  transform: rotate(45deg);
+  border-radius: 3px;
+}
+.wv-no--evento i {
+  position: relative;
+  color: #fff;
+  font-size: 11px;
+}
+.wv-item--oculto .wv-no--evento::before {
+  background: var(--text-sec);
+}
+.wv-item--oculto .wv-item-corpo {
+  opacity: 0.75;
+}
+.wv-item-corpo {
+  min-width: 0;
+}
+.wv-item-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.wv-item-cab h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+.wv-item-cab h3 span {
+  font-weight: 400;
+  color: var(--text-sec);
+}
+.wv-item-cab h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.wv-item-cab h3 a:hover {
+  text-decoration: underline;
+}
+.wv-item-meta {
+  font-family: inherit;
+  font-size: 11.5px;
+  color: var(--text-sec);
+}
+.wv-data {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cor) 14%, transparent);
+  color: var(--cor);
+}
+.wv-ao-vivo {
+  color: #c0392b;
+}
+.wv-resumo {
+  margin-top: 4px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.wv-oculta-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv-pisca {
+  background: color-mix(in srgb, var(--cor) 16%, transparent);
+}
+.wv-arrumar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding-left: 46px;
+}
+.wv-pedaco-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 46px;
+}
+.wv-novo-evento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 6px 46px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--cor, var(--text-sec));
+}
+.wv-novo-evento input {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 14px;
+}
+.wv-novo-evento .wv-novo-data {
+  flex: 0 1 170px;
+  min-width: 120px;
+  font-family: inherit;
+}
+.wv-novo-pedaco {
+  margin-left: 46px;
+}
+
+/* Notas compartilhadas (vêm dos cadernos). */
+.wv-notas {
+  margin-top: 8px;
+}
+.wv-notas-tit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.wv-notas-avatares {
+  display: inline-flex;
+  margin-left: 4px;
+}
+.wv-notas-avatares .wv-avatar {
+  width: 18px;
+  height: 18px;
+  margin-left: -4px;
+  font-size: 9px;
+  box-shadow: 0 0 0 2px var(--bg-page);
+}
+.wv-nota {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #2a5fb0;
+  border-radius: 4px 10px 10px 4px;
+  background: var(--bg-card);
+}
+.wv-nota figcaption {
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv-nota figcaption b {
+  color: var(--text-main);
+}
+.wv-meu {
+  color: #2a5fb0;
+}
+.wv-nota-tit {
+  display: block;
+  margin-top: 2px;
+  font-family: inherit;
+}
+.wv-nota .wv-texto {
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* ─── Páginas ─── */
+
+.wv-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.wv-filtros > button:not(.wv-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wv-filtros > button i {
+  color: var(--cor, var(--text-sec));
+}
+.wv-filtros > button small {
+  color: var(--text-sec);
+}
+.wv-filtros > button[aria-pressed="true"] {
+  border-color: var(--cor, var(--text-main));
+  box-shadow: inset 0 0 0 1px var(--cor, var(--text-main));
+}
+.wv-filtro-mais {
+  border-style: dashed !important;
+  color: var(--text-sec) !important;
+}
+.wv-criar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+.wv-criar input,
+.wv-criar select {
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 14px;
+}
+.wv-criar input {
+  flex: 1;
+  min-width: 200px;
+}
+.wv-criar small {
+  width: 100%;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv-grupo {
+  margin-bottom: 26px;
+}
+.wv-grupo h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+}
+.wv-selo-mesa {
+  padding: 1px 7px;
+  border: 1px dashed currentColor;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.wv-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+.wv-cartao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.wv-cartao:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+.wv-cartao--oculto {
+  border-style: dashed;
+  opacity: 0.8;
+}
+.wv-cartao-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wv-cartao-txt b {
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.wv-cartao-txt small {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--text-sec);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ─── Página ─── */
+
+.wv-migalha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--text-sec);
+}
+.wv-migalha button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wv-faixa-oculta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--text-sec);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-sec);
+}
+.wv-pagina-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 32px;
+}
+.wv-artigo-cab {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.wv-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 1.5px solid;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.wv-artigo-cab h2 {
+  margin: 8px 0 2px;
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.wv-apelidos {
+  margin: 0;
+  font-family: inherit;
+  font-style: italic;
+  color: var(--text-sec);
+}
+.wv-artigo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.wv-editada {
+  margin-left: 4px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--text-sec);
+}
+.wv-historico {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  font-size: 13px;
+}
+.wv-historico li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.wv-corpo {
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.wv-secao {
+  margin-top: 26px;
+}
+.wv-secao h3 {
+  margin: 0 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+.wv-citada {
+  margin: 0;
+  padding-left: 18px;
+  font-family: inherit;
+  line-height: 1.9;
+}
+
+.wv-infobox {
+  align-self: start;
+  position: sticky;
+  top: 86px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+.wv-infobox-foto {
+  display: grid;
+  place-items: center;
+  height: 190px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 64px;
+}
+.wv-legenda {
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--text-sec);
+  text-align: center;
+}
+.wv-props {
+  margin: 0;
+  padding: 6px 12px;
+}
+.wv-props div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 13px;
+}
+.wv-props div:last-child {
+  border-bottom: none;
+}
+.wv-props dt {
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv-props dd {
+  margin: 0;
+}
+.wv-calendario {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-sec);
+}
+.wv-ligacoes,
+.wv-meu-caderno {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.wv-ligacoes button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--text-main);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.wv-ligacoes button:hover {
+  color: var(--accent);
+}
+.wv-ligacoes .wv-retrato {
+  border-radius: 5px;
+}
+.wv-meu-caderno {
+  background: var(--bg-surface);
+}
+.wv-meu-caderno p {
+  margin: 4px 0 6px;
+  font-size: 13px;
+}
+
+/* ─── Celular ─── */
+
+@media (max-width: 860px) {
+  .wv-cronica,
+  .wv-pagina-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wv-sumario {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .wv-sumario .wv-rotulo,
+  .wv-nota-lateral {
+    width: 100%;
+  }
+  .wv-sumario .wv-btn {
+    margin-top: 0;
+  }
+  /* Título primeiro, depois a caixa (como uma wiki no celular): o artigo
+     "se desfaz" e os filhos dele entram direto na grade. */
+  .wv-pagina-grade {
+    row-gap: 0;
+  }
+  .wv-artigo {
+    display: contents;
+  }
+  .wv-artigo-cab {
+    order: -2;
+  }
+  .wv-infobox {
+    position: static;
+    order: -1;
+    margin-bottom: 18px;
+  }
+  .wv-infobox-foto {
+    height: 140px;
+  }
+  .wv-ferramentas {
+    margin-left: 0;
+    width: 100%;
+  }
+  .wv-busca {
+    flex: 1;
+  }
+  .wv-busca input {
+    width: 100%;
+  }
+  .wv-topo {
+    position: relative;
+  }
+}
+/* Largura média: a foto fica ao lado da ficha, em vez de esticada em cima. */
+@media (min-width: 521px) and (max-width: 860px) {
+  .wv-infobox {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-auto-flow: dense;
+  }
+  .wv-infobox > * {
+    grid-column: 2;
+  }
+  .wv-infobox > .wv-galeria {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    border-right: 1px solid var(--border);
+  }
+  .wv-infobox > .wv-campo--categoria {
+    border-top: none;
+  }
+}
+@media (max-width: 520px) {
+  .wv-galeria-grande {
+    height: 200px;
+  }
+}
+@media (max-width: 520px) {
+  .wv-pedaco-cab h2 {
+    font-size: 24px;
+  }
+  .wv-artigo-cab h2 {
+    font-size: 28px;
+  }
+  /* O recuo do trilho some; o "Nova saga" é um botão e mantém o respiro dele. */
+  .wv-pedaco-acoes {
+    padding-left: 0;
+  }
+  .wv-novo-pedaco {
+    margin-left: 0;
+  }
+  .wv-novo-evento {
+    margin-left: 0;
+  }
+}
+
+.wv-escrito-depois {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cor) 7%, transparent);
+}
+
+/* ─── Cartões em galeria ─── */
+
+.wv-cartoes {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.wv-cartao {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.wv-cartao-foto {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+}
+.wv-quadro {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 40px;
+}
+.wv-cartao-qtd,
+.wv-cartao-cadeado {
+  position: absolute;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 11px;
+}
+.wv-cartao-qtd {
+  right: 8px;
+}
+.wv-cartao-cadeado {
+  left: 8px;
+}
+.wv-cartao-txt {
+  gap: 2px;
+  padding: 10px 12px 12px;
+}
+.wv-cartao-txt small {
+  white-space: normal;
+  font-size: 11.5px;
+}
+.wv-cartao-resumo {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-sec);
+}
+.wv-retrato {
+  overflow: hidden;
+}
+.wv-retrato img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ─── Galeria da página ─── */
+
+.wv-galeria-grande {
+  position: relative;
+  height: 220px;
+}
+.wv-galeria-seta {
+  position: absolute;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.wv-galeria-seta--esq {
+  left: 8px;
+}
+.wv-galeria-seta--dir {
+  right: 8px;
+}
+.wv-galeria-n {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 11px;
+}
+input.wv-legenda {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  outline: none;
+}
+input.wv-legenda:focus {
+  background: var(--bg-surface);
+}
+.wv-miniaturas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 4px;
+}
+.wv-miniaturas button,
+.wv-miniatura-mais {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.wv-miniaturas button .wv-quadro {
+  font-size: 15px;
+}
+.wv-miniaturas button.on {
+  border-color: var(--accent);
+}
+.wv-miniatura-mais {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px dashed var(--border);
+  color: var(--text-sec);
+}
+.wv-galeria-acoes {
+  display: flex;
+  gap: 12px;
+  padding: 4px 12px 10px;
+}
+.wv-btn-texto--perigo {
+  color: #c0392b;
+}
+
+/* ─── Relações ─── */
+
+.wv-secao-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wv-relacoes {
+  margin: 0;
+}
+.wv-relacoes > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.wv-relacoes dt {
+  padding-top: 2px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv-relacoes dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+}
+.wv-rel-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+}
+.wv-rel-item .wv-retrato {
+  border-radius: 5px;
+}
+.wv-rel-x {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text-sec);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+.wv-rel-item:hover .wv-rel-x,
+.wv-rel-x:focus-visible {
+  opacity: 1;
+}
+.wv-nova-rel {
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+.wv-nova-rel-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.wv-nova-rel-linha:last-child {
+  margin-bottom: 0;
+}
+.wv-nova-rel select,
+.wv-nova-rel input {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 13.5px;
+}
+.wv-nova-rel input {
+  flex: 1;
+  min-width: 160px;
+}
+.wv-nova-rel-previa {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-sec);
+}
+.wv-nova-rel-previa b {
+  color: var(--text-main);
+}
+@media (max-width: 520px) {
+  .wv-relacoes > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .wv-cartoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* No celular a busca divide a linha com os botões de preferências e tema. */
+@media (max-width: 520px) {
+  .wv-busca {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .wv-espaco {
+    display: none;
+  }
+  .wv-vazio-btn {
+    text-align: left;
+  }
+}
+
+/* ─── Ficha (campos do modelo) ─── */
+
+.wv-ficha {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+}
+.wv-ficha .wv-props {
+  padding: 2px 0 0;
+}
+.wv-ficha-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wv-dt-extra {
+  font-style: italic;
+}
+.wv-dt-extra::after {
+  content: " *";
+  color: var(--accent);
+}
+.wv-ficha-faltam {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.wv-ficha-faltam:hover {
+  color: var(--accent);
+}
+.wv-ficha--editando {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: var(--bg-surface);
+}
+.wv-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.wv-campo > span {
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv-campo input,
+.wv-campo select,
+.wv-modelo-campo input,
+.wv-modelo-campo select,
+.wv-modelo-sub {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13.5px;
+}
+.wv-campo--extra {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.wv-ficha-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+.wv-editar-modelo {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* ─── Editor de modelo ─── */
+
+.wv-modal-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 6vh 16px 16px;
+  overflow-y: auto;
+  background: rgba(10, 10, 15, 0.45);
+}
+.wv-modal {
+  width: min(820px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.wv-modal-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.wv-modal-cab h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+}
+.wv-modelo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 20px;
+  padding: 16px 18px;
+}
+.wv-modelo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.wv-modelo-linha {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.wv-modelo-escolhas > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+.wv-modelo-escolhas button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-page);
+  cursor: pointer;
+}
+.wv-modelo-escolhas button.on {
+  border: 2px solid currentColor;
+}
+.wv-cor {
+  border: 2px solid transparent !important;
+}
+.wv-cor.on {
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--text-main);
+}
+.wv-modelo-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wv-modelo-campos li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-page);
+}
+.wv-modelo-campo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
+  gap: 6px;
+  align-items: center;
+}
+.wv-modelo-mover {
+  display: flex;
+  gap: 2px;
+}
+.wv-modelo-mover button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-sec);
+  cursor: pointer;
+}
+.wv-modelo-sub {
+  font-size: 12.5px;
+}
+.wv-modelo-form > .wv-btn {
+  align-self: flex-start;
+}
+.wv-modelo-previa {
+  align-self: start;
+  position: sticky;
+  top: 0;
+}
+.wv-modelo-cartao {
+  overflow: hidden;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-page);
+}
+.wv-modelo-capa {
+  display: grid;
+  place-items: center;
+  height: 90px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 34px;
+}
+.wv-modelo-cartao > b {
+  display: block;
+  padding: 8px 12px 0;
+  font-family: inherit;
+}
+.wv-modelo-cartao .wv-vazio {
+  padding: 0 12px 10px;
+}
+.wv-modelo-tipo {
+  color: var(--text-sec);
+  font-size: 12px;
+}
+.wv-modal-pe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+.wv-modal-pe small {
+  max-width: 420px;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+@media (max-width: 700px) {
+  .wv-modelo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wv-modelo-previa {
+    position: static;
+  }
+  .wv-modelo-campo {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .wv-modelo-campo select {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .wv-modelo-linha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ─── Campos-relação, múltipla escolha, condição ─── */
+
+.wv-dt-rel {
+  margin-left: 4px;
+  font-size: 9px;
+  color: var(--accent);
+  vertical-align: 1px;
+}
+.wv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.wv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 12.5px;
+}
+.wv-chip button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-sec);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.wv-chip--opcao {
+  cursor: pointer;
+}
+.wv-chip--opcao.on {
+  border-color: var(--cor, var(--accent));
+  background: color-mix(in srgb, var(--cor, var(--accent)) 14%, var(--bg-card));
+  font-weight: 600;
+}
+.wv-chip--opcao:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.wv-chip--opcao small {
+  color: var(--text-sec);
+  font-weight: 400;
+}
+.wv-chips select {
+  width: auto;
+  padding: 3px 6px;
+  font-size: 12.5px;
+}
+.wv-campo-nota {
+  font-size: 10.5px;
+  color: var(--text-sec);
+}
+.wv-campo-cond {
+  font-family: inherit;
+  font-size: 10px;
+  color: var(--accent);
+}
+.wv-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-sec);
+  cursor: pointer;
+}
+.wv-modelo-regra {
+  margin: -4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-sec);
+}
+.wv-modelo-se {
+  color: var(--accent);
+  font-style: normal;
+}
+
+/* ─── Relações agrupadas ─── */
+
+.wv-rel-novo-grupo {
+  border-top: 1px solid var(--border);
+}
+
+/* ─── Árvore da família ─── */
+
+.wv-arvore {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+.wv-geracao {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 8px 0 14px;
+}
+.wv-geracao + .wv-geracao::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  background: var(--border);
+}
+.wv-geracao-rotulo {
+  margin-bottom: 4px;
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-sec);
+}
+.wv-geracao-gente {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.wv-pessoa {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-page);
+  font-family: inherit;
+  font-size: 13px;
+}
+.wv-pessoa .wv-retrato {
+  border-radius: 7px;
+}
+.wv-pessoa > span:last-child {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.wv-pessoa small {
+  font-family: inherit;
+  font-size: 10px;
+  color: var(--text-sec);
+}
+.wv-pessoa--eu {
+  border: 2px solid var(--accent);
+}
+.wv-pessoa--deduzida {
+  border-style: dashed;
+}
+
+/* ─── Filtros por campo e coleções ─── */
+
+.wv-colecoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.wv-colecao {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+.wv-colecao button {
+  padding: 5px 9px;
+  border: none;
+  background: none;
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wv-colecao i {
+  color: var(--accent);
+}
+.wv-colecao .wv-colecao-x {
+  padding: 5px 7px 5px 0;
+  color: var(--text-sec);
+  opacity: 0;
+}
+.wv-colecao:hover .wv-colecao-x {
+  opacity: 1;
+}
+.wv-colecao.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.wv-filtro-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: -4px 0 18px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--cor);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+.wv-filtro-campo {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+.wv-filtro-campo > span {
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv-filtro-campo > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wv-filtro-pe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  font-size: 12.5px;
+  color: var(--text-sec);
+}
+.wv-salvar-colecao {
+  display: flex;
+  gap: 6px;
+}
+.wv-salvar-colecao input {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 13px;
+}
+.wv-cartao-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 2px 0;
+}
+.wv-cartao-etiquetas span {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  font-size: 10.5px;
+  color: var(--text-sec);
+}
+@media (max-width: 520px) {
+  .wv-filtro-campo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+}
+
+/* ─── Ajustes visuais (rodada 2) ─── */
+
+/* Links: cor e peso, sem sublinhado; sublinha só ao passar o mouse. */
+.wv-link {
+  background-image: none;
+  text-decoration: none;
+  border-radius: 3px;
+}
+.wv-link:hover {
+  background-image: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.wv-link--fechado,
+.wv-link--fechado:hover {
+  text-decoration: none;
+}
+
+/* Pílula: retrato + nome. */
+.wv-pilulas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wv-pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.wv-pilula .wv-retrato {
+  border-radius: 50%;
+}
+.wv-pilula--texto {
+  padding: 3px 10px;
+  color: var(--text-sec);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* Relações: verbo centrado com as pílulas. */
+.wv-relacoes > div {
+  align-items: center;
+  padding: 8px 0;
+}
+.wv-relacoes dt {
+  padding-top: 0;
+}
+.wv-relacoes dd {
+  gap: 6px;
+}
+.wv-rel-item {
+  gap: 0;
+}
+.wv-rel-x {
+  margin-left: 2px;
+}
+
+/* Coleções. */
+.wv-colecoes {
+  margin-bottom: 12px;
+}
+.wv-colecao-nova {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text-sec);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wv-colecao-nova:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Barra de filtros ativos (sempre compacta) e painel suspenso. */
+.wv-ativos {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.wv-filtrar-btn.on {
+  border-color: var(--cor);
+  color: var(--cor);
+}
+.wv-filtrar-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--cor);
+  color: #fff;
+  font-size: 11px;
+}
+.wv-ativo-colecao {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wv-ativo-colecao i {
+  color: var(--accent);
+}
+.wv-ativos .wv-chip small {
+  color: var(--text-sec);
+}
+.wv-ativos-n {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-sec);
+}
+.wv-btn--destaque {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.wv-painel {
+  position: absolute;
+  top: calc(100% - 6px);
+  left: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(620px, 100%);
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--cor);
+  border-radius: 10px;
+  background: var(--bg-card);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
+  animation: wv-sobe 0.14s ease-out both;
+}
+.wv-painel-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wv-painel-cab b {
+  font-family: inherit;
+  font-size: 15px;
+}
+.wv-painel-guia {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.wv-painel .wv-filtro-campo {
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+.wv-painel-pe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 12.5px;
+  color: var(--text-sec);
+}
+@media (max-width: 520px) {
+  .wv-painel .wv-filtro-campo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wv-ativos-n {
+    margin-left: 0;
+  }
+}
+
+/* ─── Relações: alinhamento (rodada 3) ─── */
+
+.wv-relacoes > div {
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.wv-relacoes > div:last-child {
+  border-bottom: none;
+}
+.wv-relacoes dt {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  line-height: 1.2;
+}
+.wv-relacoes dd {
+  align-items: center;
+  gap: 6px;
+}
+/* O × fica sobre o canto da pílula: não ocupa espaço entre elas. */
+.wv-rel-item {
+  position: relative;
+  display: inline-flex;
+}
+.wv-rel-item .wv-rel-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-card);
+  font-size: 11px;
+  line-height: 1;
+}
+.wv-pilula {
+  min-height: 26px;
+  box-sizing: border-box;
+}
+
+/* ─── Etapa 1a: o que o protótipo não tinha ─── */
+
+a.wv-cartao {
+  text-decoration: none;
+}
+.wv-vazio--bloco {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 24px 0;
+}
+.wv-faixa-oculta--privada {
+  border-style: solid;
+}
+.wv-cartao-cadeado--privada {
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  color: var(--text-main);
+}
+.wv-renomear {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+.wv-renomear input {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 15px;
+}
+.wv-renomear input:first-child {
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+}
+.wv-renomear div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.wv-campo--categoria {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.wv-legenda--leitura {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--text-sec);
+}
+.wv-notas {
+  padding: 0;
+  list-style: none;
+}
+.wv-notas .wv-nota {
+  flex-direction: column;
+  gap: 4px;
+}
+.wv-nota .wv-nota-tit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12.5px;
+  color: var(--text-sec);
+}
+.wv-nota .wv-nota-tit b {
+  color: var(--text-main);
+}
+.wv-corpo > .wv-btn-texto {
+  margin-top: 8px;
+}
+.wv-historico ol {
+  margin: 0;
+  padding-left: 18px;
+}
+.wv-historico li {
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.wv-historico li > .wv-btn-texto {
+  margin-left: 8px;
+}
+.wv-hist-texto {
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  font-size: 13px;
+}
+
+/* ─── Etapa 1b: editor de modelo ─── */
+
+.wv-fechar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-sec);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.wv-fechar:hover {
+  background: var(--bg-surface);
+  color: var(--text-main);
+}
+.wv-modelo-mover button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.wv-modelo-campos .wv-modelo-regra {
+  margin: 0;
+}
+.wv-ficha-links {
+  display: inline-flex;
+  gap: 10px;
+}
+.wv-btn-texto--sutil {
+  color: var(--text-sec);
+}
+.wv-btn-texto--sutil:hover {
+  color: var(--accent);
+}
+.wv-hist-texto {
+  width: 100%;
+}
+.wv-hist-texto p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.wv-hist-ficha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px !important;
+  color: var(--text-sec);
+}
+
+/* ─── Etapa 1c: linha do tempo ─── */
+
+.wv-subabas {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 18px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.wv-subabas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-sec);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wv-subabas button[aria-pressed="true"] {
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.wv-btn:disabled.wv-btn--fino {
+  opacity: 0.4;
+}
+.wv-btn[aria-pressed="true"].wv-btn--fino {
+  background: var(--bg-card);
+}
+.wv-linha-guia {
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+.wv-pedaco-ferramentas {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.wv-form-pedaco {
+  margin-bottom: 12px;
+}
+.wv-cores {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wv-cores .wv-cor {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.wv-select,
+.wv-data-campo input,
+.wv-data-campo select {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+}
+/* Dia, mês, ano e o × ficam numa linha só: o mês cede espaço. */
+.wv-data-campo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.wv-data-campo input {
+  flex-shrink: 0;
+  width: 52px;
+}
+.wv-data-campo input[aria-label="Ano"] {
+  width: 64px;
+}
+.wv-data-campo select {
+  flex: 1;
+  min-width: 0;
+}
+.wv-resumo-pedaco {
+  font-style: normal;
+}
+
+/* Caixas da lateral: mesmo respiro das outras (ficha, cita, caderno). */
+.wv-caixa {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.wv-caixa .wv-campo {
+  align-self: stretch;
+}
+.wv-caixa-texto {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* "Adicionar ao quadro" (componente do diário) no tom da wiki. */
+.wv .aq {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wv .aq > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wv .aq-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+}
+.wv .aq-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-main);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.wv .aq-menu button:hover {
+  background: var(--bg-surface);
+}
+.wv .aq-feito {
+  font-size: 12px;
+  color: var(--text-sec);
+}
+.wv .aq-feito a {
+  color: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .wv-arrumar {
+    padding-left: 0;
+  }
+}
+
+/* ─── Preferências ─── */
+
+.wv-modal--fina {
+  width: min(440px, 100%);
+}
+.wv-preferencias {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.wv-preferencias .wv-modelo-regra {
+  margin: -6px 0 0;
+}
+.wv-preferencias .wv-chip--opcao {
+  padding: 5px 12px;
+}
+.wv-preferencias-outro {
+  display: grid;
+  grid-template-columns: 1fr 1fr 96px;
+  gap: 8px;
+}
+.wv-preferencias-previa {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+
+/* Na leitura, as imagens do texto são polaroids, como no editor. */
+.wv .desc-imagem {
+  display: inline-block;
+  max-width: min(320px, 100%);
+  margin: 8px 12px 8px 0;
+  padding: 8px 8px 6px;
+  background: #fbfaf6;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+  vertical-align: top;
+  transform: rotate(-0.8deg);
+}
+.wv .desc-imagem .desc-imagem-legenda {
+  display: block;
+  color: #33312c;
+  text-align: center;
+}
+
+
+/* ─── Modo embutido (aba Diário dentro da ficha) ───────────────────────── */
+.wv--embutido {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+}
+.wv-embutido-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}

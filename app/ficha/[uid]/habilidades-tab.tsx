@@ -43,6 +43,15 @@ import type { ContextoRico } from "@/components/descricao-rica/atomos";
 import { textoPuroRico } from "@/lib/descricao-rica";
 import { CardMeta } from "@/components/card-meta";
 import { condicoesCatalogoNomes, contextoDaAcao, useContextoRico } from "./contexto-rico";
+import { useCatalogoTiposCompleto } from "@/components/tipos-dano/tipos-dano";
+import { cartaDeHabilidade, type ContextoCartas, type HabilidadeCarta } from "@/components/carta/conversores";
+import {
+  CartaNaGrade,
+  MenuCarta,
+  ModalCartaFicha,
+  useVisao,
+  type CartaAberta,
+} from "@/components/carta/na-ficha";
 import { EditorRico } from "@/components/descricao-rica/editor-rico";
 import { gerarDaEntrada } from "./descricao-da-acao";
 import { SecaoRecolhivel } from "./secao-recolhivel";
@@ -260,6 +269,25 @@ export function HabilidadesTab({
 }: Props) {
   const travadasSet = useMemo(() => new Set(travadas), [travadas]);
   // Contexto dos chips da descrição: o que vale pra ficha inteira, montado uma vez.
+  const [visao] = useVisao();
+  const [cartaAbertaId, setCartaAbertaId] = useState<string | null>(null);
+  const cartasVisiveis: { id: string; aberta: CartaAberta }[] = [];
+  const catalogoTiposCartas = useCatalogoTiposCompleto();
+  const ctxCartas = useMemo<ContextoCartas>(
+    () => ({
+      personagem: "",
+      recursos: Object.fromEntries(recursos.map((r) => [r.id, r.nome])),
+      tiposDano: catalogoTiposCartas,
+      habilidades: {},
+      itens: Object.fromEntries(
+        itens.map((i) => [
+          i.id,
+          { nome: i.nome, tipo: (i as { tipo?: string }).tipo ?? "comum", categoria: (i as { categoria?: string }).categoria ?? "" },
+        ]),
+      ),
+    }),
+    [recursos, itens, catalogoTiposCartas],
+  );
   const { ficha: fichaRica, base: contextoBaseRico } = useContextoRico({
     nivel,
     atributos,
@@ -803,6 +831,105 @@ export function HabilidadesTab({
       candidatas[0] ??
       origem;
     const dono = fonteDeUsos(h);
+    const hComUsos =
+      dono === h
+        ? h
+        : { ...h, usos: dono.usos, usosFormula: dono.usosFormula, usosAtual: dono.usosAtual, recarga: dono.recarga };
+    // Carta (protótipo): os mesmos usos e o mesmo Usar/Ligar do card.
+    const efeitosH = lerEfeitos(h.efeitos);
+    const alternavelH = h.tipo !== "passiva" && (h.alternavel || temEfeitoSustentado(efeitosH));
+    const usosMaxH = usosMaximos(hComUsos, { nivel, atributos });
+    const cartaDaHab = () =>
+      cartaDeHabilidade(
+        {
+          ...hComUsos,
+          usos: usosMaxH ?? null,
+          usosAtual: usosMaxH != null ? (hComUsos.usosAtual ?? usosMaxH) : null,
+        } as HabilidadeCarta,
+        ctxCartas,
+        contextoDaAcao(contextoBaseRico, fichaRica, { nome: h.nome, tecnica: false, grau: 0 }, efeitosH, lerDuracao(h.duracao)),
+      );
+    const travadaH = travadasSet.has(h.id) || (!!h.itemId && !itemPorId.get(h.itemId)?.equipado);
+    const usarH: CartaAberta["usar"] =
+      h.tipo === "passiva"
+        ? undefined
+        : alternavelH
+          ? {
+              onUsar: () => acionar(h, !h.ligada),
+              rotulo: h.ligada ? "Desligar" : "Ligar",
+              icone: "fa-power-off",
+              desabilitado: travadaH,
+            }
+          : { onUsar: () => acionar(h, null), desabilitado: travadaH };
+    const abertaObj: CartaAberta = { carta: cartaDaHab(), usar: usarH, onEditar: () => abrirEdit(h) };
+    if (visao === "cartas") {
+      cartasVisiveis.push({ id: chave, aberta: abertaObj });
+    }
+    const abrirCarta = () => setCartaAbertaId(chave);
+    if (visao === "cartas") {
+      return (
+        <CartaNaGrade
+          key={chave}
+          carta={abertaObj.carta}
+          travada={travadaH}
+          onAbrir={abrirCarta}
+          reordenar={
+            arrastavel && podeArrastar && !ehTemporario(origem.id)
+              ? {
+                  item: reordenar.item(origem.id),
+                  alca: reordenar.alca(origem.id),
+                  vaga: reordenar.vaga(origem.id),
+                }
+              : undefined
+          }
+          rodape={
+            <>
+              {formas.length > 1 && (
+                <div className="ficha-carta-formas" role="group" aria-label="Formas">
+                  {formas.map((f) => (
+                    <button
+                      type="button"
+                      key={f.id}
+                      className={`acao-forma${f.id === h.id ? " ativo" : ""}${f.ligada && ehAlternavel(f) ? " ligada" : ""}`}
+                      aria-pressed={f.id === h.id}
+                      onClick={() => setFormaAtiva((s) => ({ ...s, [origem.id]: f.id }))}
+                    >
+                      {f.nome}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {usarH && (
+                <button type="button" className="hab-usar" disabled={usarH.desabilitado} onClick={usarH.onUsar}>
+                  <i className={`fas ${usarH.icone ?? "fa-play"}`} /> {usarH.rotulo ?? "Usar"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="ficha-carta-icone"
+                title="Editar"
+                aria-label={`Editar ${h.nome}`}
+                onClick={() => abrirEdit(h)}
+              >
+                <i className="fas fa-edit" />
+              </button>
+              <MenuCarta
+                itens={[
+                  {
+                    rotulo: origem.favorita ? "Remover destaque" : "Destacar",
+                    icone: "fa-star",
+                    ativo: origem.favorita,
+                    onClick: () => toggleFavorita(origem),
+                  },
+                  { rotulo: "Duplicar", icone: "fa-copy", onClick: () => abrirCopia(h) },
+                  { rotulo: "Apagar", icone: "fa-trash", onClick: () => apagar(h.id, h.nome), perigo: true },
+                ]}
+              />
+            </>
+          }
+        />
+      );
+    }
     return (
       <CardHabilidade
         key={chave}
@@ -920,7 +1047,7 @@ export function HabilidadesTab({
             titulo="Destaques"
             forcarAberta={filtrando}
           >
-            <div className="action-grid">{favoritas.map((h) => card(h, `fav-${h.id}`))}</div>
+            <div className={visao === "cartas" ? "ficha-cartas-grade" : "action-grid"}>{favoritas.map((h) => card(h, `fav-${h.id}`))}</div>
           </SecaoRecolhivel>
         )}
 
@@ -941,7 +1068,7 @@ export function HabilidadesTab({
               recebendo={!!reordenar.recebendo(origem.slug)}
             >
               <div className="reordenar-zona" {...reordenar.zona(origem.slug)}>
-                <div className="action-grid">{lista.map((h) => card(h, h.id, true))}</div>
+                <div className={visao === "cartas" ? "ficha-cartas-grade" : "action-grid"}>{lista.map((h) => card(h, h.id, true))}</div>
               </div>
             </SecaoRecolhivel>
           );
@@ -963,6 +1090,20 @@ export function HabilidadesTab({
 
         {alvo.modal}
         {uso.modal}
+        <ModalCartaFicha
+          aberta={cartasVisiveis.find((x) => x.id === cartaAbertaId)?.aberta ?? null}
+          onFechar={() => setCartaAbertaId(null)}
+          onNavegar={
+            cartasVisiveis.length > 1 && cartaAbertaId
+              ? (passo) => {
+                  const i = cartasVisiveis.findIndex((x) => x.id === cartaAbertaId);
+                  if (i >= 0) {
+                    setCartaAbertaId(cartasVisiveis[(i + passo + cartasVisiveis.length) % cartasVisiveis.length].id);
+                  }
+                }
+              : undefined
+          }
+        />
 
         {modalAberto && (
           <HabilidadeModal

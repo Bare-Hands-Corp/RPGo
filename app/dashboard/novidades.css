@@ -195,6 +195,7 @@
 .novidades-item[data-tela="narrador"] { --cor-tela: var(--highlight); }
 .novidades-item[data-tela="dashboard"] { --cor-tela: var(--text-sec); }
 .novidades-item[data-tela="conta"] { --cor-tela: var(--accent); }
+.novidades-item[data-tela="diario"] { --cor-tela: var(--warning); }
 
 .novidades-item:hover {
   background: var(--bg-surface);

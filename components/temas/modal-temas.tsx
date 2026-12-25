@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import { SeletorCor } from "@/components/cor/seletor-cor";
+import { useVisao } from "@/components/carta/na-ficha";
+import { useTemaCartas } from "@/components/carta/tema-cartas";
 import {
   CAMPOS_COR,
   GRUPOS_COR,
@@ -54,6 +56,8 @@ export function ModalTemas({ onFechar }: Props) {
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [efetivas, setEfetivas] = useState<Record<string, string>>({});
   const [importando, setImportando] = useState(false);
+  const [visao, setVisao] = useVisao();
+  const [temaCartas, setTemaCartas] = useTemaCartas();
   const editando = useRef(false);
   useEffect(() => {
     editando.current = !!rascunho;
@@ -291,6 +295,32 @@ export function ModalTemas({ onFechar }: Props) {
             ) : (
               <p className="tema-vazio">Você ainda não criou nenhum tema.</p>
             )}
+
+            <div className="tema-secao-titulo">Exibição da ficha</div>
+            <div className="tema-ficha-opcoes">
+              <div className="tema-ficha-linha">
+                <span>Modo de exibição</span>
+                <div className="tema-segmento" role="group" aria-label="Modo de exibição da ficha">
+                  <button type="button" aria-pressed={visao === "lista"} onClick={() => setVisao("lista")}>
+                    <i className="fas fa-list" /> Lista
+                  </button>
+                  <button type="button" aria-pressed={visao === "cartas"} onClick={() => setVisao("cartas")}>
+                    <i className="fas fa-clone" /> Cartas
+                  </button>
+                </div>
+              </div>
+              <div className="tema-ficha-linha">
+                <span>Cor das cartas</span>
+                <div className="tema-segmento" role="group" aria-label="Cor das cartas">
+                  <button type="button" aria-pressed={temaCartas === "papel"} onClick={() => setTemaCartas("papel")}>
+                    <i className="fas fa-scroll" /> Branco
+                  </button>
+                  <button type="button" aria-pressed={temaCartas === "ficha"} onClick={() => setTemaCartas("ficha")}>
+                    <i className="fas fa-palette" /> Meu tema
+                  </button>
+                </div>
+              </div>
+            </div>
 
             <div className="tema-lista-acoes">
               <button type="button" className="tema-btn-principal" onClick={criarAPartirDoAtual}>

@@ -1,0 +1,1124 @@
+.diario-pagina {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+  color: var(--text-main);
+}
+.diario-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.diario-voltar {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  cursor: pointer;
+}
+.diario-titulo {
+  flex: 1;
+  min-width: 0;
+}
+.diario-titulo h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.diario-kicker {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-sec);
+}
+
+.diario-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.diario-aba,
+.diario-btn {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font: inherit;
+}
+a.diario-aba {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  text-decoration: none;
+}
+.diario-aba[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+  border-color: var(--primary);
+}
+.diario-btn--primario {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+  border-color: var(--primary);
+}
+.diario-btn--perigo {
+  color: var(--danger);
+}
+.diario-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.diario-barra select,
+.diario-form input[type="text"],
+.diario-form input[type="number"],
+.diario-form select {
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  max-width: 100%;
+}
+.diario-espaco {
+  flex: 1;
+}
+
+.diario-grade {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .diario-grade {
+    grid-template-columns: 1fr;
+  }
+}
+.diario-lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+  max-height: 70vh;
+  overflow: auto;
+}
+.diario-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: transparent;
+  color: var(--text-main);
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.diario-item:hover {
+  background: var(--bg-surface, rgba(128, 128, 128, 0.12));
+}
+.diario-item[aria-current="true"] {
+  background: var(--bg-surface, rgba(128, 128, 128, 0.2));
+  outline: 1px solid var(--primary);
+}
+.diario-item small {
+  margin-left: auto;
+  color: var(--text-sec);
+}
+
+.diario-painel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.diario-painel h2 {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+}
+.diario-vazio {
+  color: var(--text-sec);
+  padding: 18px 0;
+  text-align: center;
+}
+.diario-aviso {
+  font-size: 0.82rem;
+  color: var(--text-sec);
+  margin: 6px 0;
+}
+
+.diario-nota {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: var(--bg-surface, transparent);
+}
+.diario-nota--importante {
+  border-left-color: var(--warning);
+}
+.diario-nota-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text-sec);
+  margin-bottom: 6px;
+}
+.diario-nota-acoes {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+.diario-tag {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+
+.diario-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.diario-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-sec);
+}
+.diario-form-linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.diario-form-linha > label {
+  flex: 1 1 160px;
+}
+.diario-form-acoes {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.diario-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.diario-ficha-cab {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.diario-retrato {
+  width: 96px;
+  height: 128px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-sec);
+  font-size: 1.8rem;
+  flex: none;
+}
+.diario-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.diario-chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 0.8rem;
+  background: var(--bg-surface, transparent);
+}
+.diario-grupo-titulo {
+  margin: 14px 0 6px;
+  font-size: 0.95rem;
+  color: var(--text-sec);
+}
+.diario-editor-caixa {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  min-height: 90px;
+}
+
+/* ─── Linha do tempo ───────────────────────────────────── */
+.diario-busca {
+  flex: 1;
+  min-width: 160px;
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+}
+.diario-novo {
+  position: relative;
+}
+.diario-novo-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 150px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.diario-novo-menu button {
+  background: transparent;
+  border: 0;
+  color: var(--text-main);
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+}
+.diario-novo-menu button:hover {
+  background: var(--bg-surface, rgba(128, 128, 128, 0.15));
+}
+
+.diario-linha {
+  position: relative;
+}
+.diario-secao {
+  position: relative;
+  padding: 0 0 20px 40px;
+  scroll-margin-top: 12px;
+}
+.diario-secao::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 26px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--border);
+}
+.diario-secao:last-child::before {
+  display: none;
+}
+.diario-marco {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+}
+.diario-no {
+  position: absolute;
+  left: -40px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--text-main);
+  color: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.diario-no--ao-vivo {
+  background: var(--success);
+  color: #fff;
+}
+.diario-no--mini {
+  width: 12px;
+  height: 12px;
+  left: -32px;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+}
+.diario-marco-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.diario-marco-titulo:disabled {
+  cursor: default;
+}
+.diario-marco-titulo--entre {
+  font-size: 0.9rem;
+  color: var(--text-sec);
+}
+.diario-marco-titulo i {
+  font-size: 0.7rem;
+  color: var(--text-sec);
+}
+.diario-ao-vivo {
+  font-size: 0.72rem;
+  background: var(--bg-success, rgba(39, 174, 96, 0.2));
+  color: var(--success);
+  border-radius: 6px;
+  padding: 1px 8px;
+}
+.diario-marco-data,
+.diario-marco-qtd {
+  font-size: 0.8rem;
+  color: var(--text-sec);
+}
+
+.diario-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+.diario-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+}
+.diario-card:hover {
+  border-color: var(--primary);
+}
+.diario-card--ativo {
+  outline: 2px solid var(--primary);
+}
+.diario-card-topo {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1.6rem;
+  overflow: hidden;
+}
+.diario-card-topo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.diario-card-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 10px;
+}
+.diario-card-nome {
+  font-weight: 600;
+}
+.diario-card-resumo {
+  font-size: 0.8rem;
+  color: var(--text-sec);
+  line-height: 1.35;
+}
+.diario-postit {
+  height: 150px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  background: var(--bg-warning, rgba(241, 196, 15, 0.16));
+  color: var(--text-main);
+  border: 0;
+  border-left: 3px solid var(--warning);
+  border-radius: 4px;
+  padding: 8px 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.diario-postit--importante {
+  border-left-color: var(--danger);
+}
+.diario-postit-meta {
+  font-size: 0.72rem;
+  color: var(--text-sec);
+}
+.diario-adicionar {
+  min-height: 56px;
+  background: transparent;
+  color: var(--text-sec);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.diario-adicionar:hover {
+  color: var(--text-main);
+  border-color: var(--primary);
+}
+
+/* Gaveta lateral */
+.diario-fundo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 40;
+}
+.diario-gaveta {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(480px, 100vw);
+  z-index: 41;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border);
+  padding: 16px;
+  overflow-y: auto;
+  color: var(--text-main);
+}
+.diario-gaveta-topo {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  margin: -16px -16px 10px;
+  padding: 10px 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Anotação: altura fixa; o texto corta em 3 linhas e a 1ª imagem vira miniatura. */
+.diario-postit-texto {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.diario-postit-img {
+  margin-top: auto;
+  width: 100%;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.diario-postit .diario-chips {
+  margin-top: auto;
+}
+
+/* Galeria da ficha */
+.diario-galeria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.diario-galeria-item {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-surface, transparent);
+  cursor: zoom-in;
+  aspect-ratio: 1;
+}
+.diario-galeria-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.diario-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+  padding: 24px;
+}
+.diario-zoom img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+}
+
+/* Visibilidade */
+.diario-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--text-sec);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+.diario-selo--publica {
+  color: var(--info, var(--primary));
+  border-color: var(--info, var(--primary));
+}
+.diario-card-publica {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: var(--info, var(--primary));
+}
+.diario-visibilidade {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+}
+.diario-editores {
+  position: relative;
+}
+.diario-editores-painel {
+  margin-top: 6px;
+  min-width: 240px;
+  background: var(--bg-surface, var(--bg-card));
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Captura rápida */
+.diario-captura {
+  position: fixed;
+  z-index: 42;
+  left: 50%;
+  top: 14vh;
+  transform: translateX(-50%);
+  width: min(620px, calc(100vw - 24px));
+  max-height: 76vh;
+  overflow-y: auto;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.diario-captura-topo {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.diario-captura-topo span {
+  color: var(--text-sec);
+}
+.diario-novo-menu small {
+  float: right;
+  margin-left: 12px;
+  color: var(--text-sec);
+}
+
+.diario-chip--botao {
+  cursor: pointer;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.8rem;
+}
+.diario-chip--botao:hover {
+  border-color: var(--primary);
+}
+
+/* Diário dentro da ficha: ocupa a largura da aba, sem o cabeçalho da página. */
+.diario-embutido {
+  padding: 4px 0 24px;
+  color: var(--text-main);
+}
+
+/* Título da anotação */
+.diario-nota-titulo {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.diario-postit-titulo {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Retratos (vários) e relações da página de uma entidade */
+.diario-retratos {
+  width: 150px;
+  flex: none;
+}
+.diario-polaroid {
+  background: #fff;
+  padding: 6px;
+  border: 1px solid #cfcabd;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.diario-polaroid img,
+.diario-polaroid-vazio {
+  display: block;
+  width: 100%;
+  height: 126px;
+  object-fit: cover;
+}
+.diario-polaroid-vazio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface, #ddd);
+  color: var(--text-sec);
+  font-size: 2rem;
+}
+.diario-legenda {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--border);
+  color: var(--text-main);
+  padding: 2px 0;
+}
+.diario-legenda--texto {
+  border: 0;
+  color: var(--text-sec);
+}
+.diario-miniaturas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.diario-miniaturas button,
+.diario-miniatura-mais {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: pointer;
+  background: transparent;
+}
+.diario-miniaturas button.on {
+  border-color: var(--primary);
+}
+.diario-miniaturas img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.diario-miniatura-mais {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--border);
+  color: var(--text-sec);
+  font-size: 1.1rem;
+}
+.diario-retrato-acoes {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.diario-link {
+  background: transparent;
+  border: 0;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+.diario-relacoes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.diario-relacao {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 0.9rem;
+}
+.diario-relacao > span:first-child {
+  color: var(--text-sec);
+  min-width: 96px;
+}
+.diario-relacao--entrada span {
+  color: var(--text-sec);
+}
+.diario-mencao-botao {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.diario-relacao-nova {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.diario-relacao-nova input,
+.diario-relacao-nova select {
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+/* ─── Nova relação (ficha e wiki) ─────────────────────── */
+.rel-nova {
+  display: grid;
+  gap: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 8px 0;
+}
+.rel-passo label > span:first-child {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-sec);
+  margin-bottom: 4px;
+}
+.rel-passo input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.rel-sugestoes {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rel-sugestoes small {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-sec);
+  margin-bottom: 2px;
+}
+.rel-sugestoes div > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.rel-sugestoes button,
+.rel-lista button {
+  background: var(--bg-main, transparent);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.rel-sugestoes button:hover,
+.rel-sugestoes button.on,
+.rel-lista button:hover {
+  border-color: var(--primary);
+}
+.rel-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rel-lista button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 4px;
+}
+.rel-lista button small {
+  color: var(--text-sec);
+  font-size: 0.7rem;
+}
+.rel-alvo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.rel-alvo button {
+  background: transparent;
+  border: 0;
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+.rel-alvo-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.65rem;
+}
+.rel-vazio {
+  color: var(--text-sec);
+}
+.rel-previa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}
+
+.rel-passo input[type="text"],
+.rel-passo input[type="search"] {
+  background: var(--bg-surface, var(--bg-main, var(--bg-card)));
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  outline: none;
+}
+.rel-passo input:focus {
+  border-color: var(--primary);
+}
+.rel-passo input::placeholder {
+  color: var(--text-sec);
+}
+
+/* ─── Seleção em massa ─────────────────────────────────── */
+.diario-selecao {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.88rem;
+}
+.diario-selecao > span {
+  margin-right: auto;
+}
+.diario-card,
+.diario-postit {
+  position: relative;
+}
+.diario-marca {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--text-sec);
+  background: var(--bg-card);
+  color: var(--on-primary, #fff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+}
+.diario-marca.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.diario-marca.off {
+  opacity: 0.3;
+}
+.diario-card--marcado {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.diario-card:disabled,
+.diario-postit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ─── Editores (painel dentro do cartão estreito da wiki) ─ */
+.diario-editores-painel {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.diario-editores-painel .diario-check {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 8px !important;
+  color: var(--text-main);
+  font-size: 0.88rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.diario-editores-painel .diario-check input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--primary);
+}
+.diario-editores-painel .diario-aviso {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+}
+
+
+/* ─── Busca Global (Ctrl+K) ─────────────────────────────────────────────── */
+.diario-busca-atalho {
+  margin-left: auto;
+}
+.diario-busca-atalho kbd {
+  margin-left: 4px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+.diario-paleta-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: start center;
+  padding: 12vh 16px 16px;
+  background: color-mix(in srgb, #000 55%, transparent);
+  backdrop-filter: blur(4px);
+}
+.diario-paleta {
+  width: min(560px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: 0 20px 50px color-mix(in srgb, #000 40%, transparent);
+  overflow: hidden;
+}
+.diario-paleta-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.diario-paleta-topo input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.96rem;
+}
+.diario-paleta-topo button {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.diario-paleta-lista {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.diario-paleta-lista button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.diario-paleta-lista button:hover {
+  background: var(--bg-surface, var(--bg-page));
+}
+.diario-paleta-tit {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.diario-paleta-det {
+  color: var(--text-sec);
+  font-size: 0.78rem;
+}
+.diario-paleta-grupo {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-sec);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.diario-paleta-vazio {
+  padding: 18px;
+  text-align: center;
+  color: var(--text-sec);
+  font-size: 0.88rem;
+}
