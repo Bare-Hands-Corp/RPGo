@@ -68,6 +68,8 @@ export function CapturaRapida({
   aoSalvou?: () => void;
 }) {
   const [texto, setTexto] = useState("");
+  // O editor só lê o texto ao nascer: espera o rascunho.
+  const [pronta, setPronta] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
@@ -93,7 +95,10 @@ export function CapturaRapida({
   // Ao abrir, retoma o rascunho (lido fora do corpo do efeito).
   useEffect(() => {
     if (!aberta) return;
-    const t = window.setTimeout(() => setTexto(lerRascunho(mesaId)), 0);
+    const t = window.setTimeout(() => {
+      setTexto(lerRascunho(mesaId));
+      setPronta(true);
+    }, 0);
     return () => window.clearTimeout(t);
   }, [aberta, mesaId]);
 
@@ -144,18 +149,21 @@ export function CapturaRapida({
             {rotuloSessao} · {new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </span>
         </div>
-        <EditorDiario
-          valor={texto}
-          aoMudar={mudar}
-          placeholder="Digite e use Ctrl+Enter para salvar. @ menciona, #tag, “! ” no começo marca importante."
-          cfg={cfg}
-          paginas={paginas}
-          categorias={[]}
-          visual={() => undefined}
-          classe={(tipo, id) => contexto.refs?.[`${tipo}:${id}`]?.classe ?? (tipo === "ficha" ? "desc-mencao--vazia" : classeDaMencao(tipo))}
-          enviarImagem={(arquivo) => enviarImagem(mesaId, meuId, arquivo)}
-          aoOcupar={setEnviando}
-        />
+        {pronta && (
+          <EditorDiario
+            focar
+            valor={texto}
+            aoMudar={mudar}
+            placeholder="Digite e use Ctrl+Enter para salvar. @ menciona, #tag, “! ” no começo marca importante."
+            cfg={cfg}
+            paginas={paginas}
+            categorias={[]}
+            visual={() => undefined}
+            classe={(tipo, id) => contexto.refs?.[`${tipo}:${id}`]?.classe ?? (tipo === "ficha" ? "desc-mencao--vazia" : classeDaMencao(tipo))}
+            enviarImagem={(arquivo) => enviarImagem(mesaId, meuId, arquivo)}
+            aoOcupar={setEnviando}
+          />
+        )}
         <div className="diario-form-acoes">
           <button type="button" className="diario-btn" onClick={aoFechar} disabled={salvando}>
             Fechar (o rascunho fica)

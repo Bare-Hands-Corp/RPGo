@@ -1017,12 +1017,19 @@ button.narrador-miniatura:focus-visible .narrador-miniatura-editar {
     font-size: 1.2rem;
   }
 
-  /* Convite e tema descem pra linha de baixo, ocupando a largura. */
+  /* As ações descem pra linha de baixo; sem espaço, o convite fica com uma linha só dele. */
   .narrador-topo-acoes {
     width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .codigo-badge span {
+    display: none;
   }
 
   .narrador-topo-acoes .codigo-badge {
+    order: 1;
     flex: 1;
     justify-content: center;
   }

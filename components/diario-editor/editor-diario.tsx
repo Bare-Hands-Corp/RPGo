@@ -30,6 +30,8 @@ type Props = {
   enviarImagem: (arquivo: File) => Promise<string>;
   // Imagem subindo: quem salva espera.
   aoOcupar: (ocupado: boolean) => void;
+  // Já abre com o cursor no fim do texto.
+  focar?: boolean;
 };
 
 type Menu = { g: Gatilho; de: number; ate: number; opcoes: OpcaoDoMenu[]; ativo: number; x: number; y: number; acima: boolean };
@@ -149,6 +151,7 @@ export function EditorDiario(props: Props) {
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,
     content: legadoParaDoc(valor),
+    autofocus: props.focar ? "end" : false,
     extensions: [
       // O que o texto rico não sabe guardar fica desligado.
       StarterKit.configure({ code: false, codeBlock: false, strike: false, link: false, heading: { levels: [2] } }),

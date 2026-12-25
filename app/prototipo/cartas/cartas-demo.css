@@ -35,10 +35,16 @@
     zoom: 0.6;
   }
 }
+@media (max-width: 480px) {
+  .cartas-mao {
+    --sobra: -60px;
+    zoom: 0.44;
+  }
+}
 .cartas-mao-item {
   all: unset;
   cursor: pointer;
-  margin: 0 -28px;
+  margin: 0 var(--sobra, -28px);
   transform-origin: 50% 120%;
   transform: translateY(var(--desce)) rotate(var(--ang));
   transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);

@@ -28,7 +28,7 @@ export async function acessoAoDiario(mesaId: string, userId: string): Promise<Ac
 }
 
 // Cada personagem de jogador da mesa tem sua página na wiki (pública, do jogador). Cria as que
-// faltam; se o jogador já tinha uma página com o mesmo nome, adota essa em vez de duplicar.
+// faltam; se o jogador já tinha uma página com o mesmo nome, adota essa sem mudar quem a vê.
 // Idempotente e barata: duas consultas quando não há nada a fazer.
 export async function sincronizarPaginasDePersonagens(mesaId: string): Promise<void> {
   const mesa = await prisma.mesa.findUnique({ where: { id: mesaId }, select: { userId: true } });
@@ -63,16 +63,13 @@ export async function sincronizarPaginasDePersonagens(mesaId: string): Promise<v
     const nome = p.nome.trim().slice(0, 80);
     const propria = await prisma.diarioFicha.findFirst({
       where: { mesaId, autorId: p.userId, tipo: "personagem", personagemId: null, nome: { equals: nome, mode: "insensitive" } },
-      select: { id: true, visibilidade: true },
+      select: { id: true },
     });
     try {
       if (propria) {
         await prisma.diarioFicha.update({
           where: { id: propria.id },
-          data: {
-            personagemId: p.id,
-            ...(propria.visibilidade !== "publica" ? { visibilidade: "publica", reveladaEm: new Date(), reveladaSessaoId: sessao?.id ?? null } : {}),
-          },
+          data: { personagemId: p.id },
         });
       } else {
         await prisma.diarioFicha.create({

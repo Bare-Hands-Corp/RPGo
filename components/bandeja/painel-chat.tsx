@@ -248,31 +248,38 @@ export const PainelChat = forwardRef<PainelChatHandle, Props>(function PainelCha
     const supabase = createClient();
     // A sessão das rolagens privadas só o narrador assina (e só ele a lê no servidor).
     const sessoes = veRolagensPrivadas ? [sessionId, sessaoPrivada(sessionId)] : [sessionId];
-    const canais = sessoes.map((sessao) =>
-      supabase
-        .channel(canal(`chat-${sessao}`))
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "mensagens",
-            filter: `session_id=eq.${sessao}`,
-          },
-          (payload) => {
-            if (payload.eventType === "DELETE") {
-              agendarRecarga();
-              return;
-            }
-            // A linha nova entra direto na lista; sem ela inteira, recarrega.
-            const nova = mensagemDaLinha(payload.new);
-            if (nova && nova.sessionId === sessao) appendLocal(nova);
-            else agendarRecarga();
-          },
-        )
-        .subscribe(),
-    );
+    let canais: ReturnType<typeof supabase.channel>[] = [];
+    let montado = true;
+    // O RLS de mensagens exige o token do usuário já na entrada do canal.
+    void supabase.realtime.setAuth().then(() => {
+      if (!montado) return;
+      canais = sessoes.map((sessao) =>
+        supabase
+          .channel(canal(`chat-${sessao}`))
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "mensagens",
+              filter: `session_id=eq.${sessao}`,
+            },
+            (payload) => {
+              if (payload.eventType === "DELETE") {
+                agendarRecarga();
+                return;
+              }
+              // A linha nova entra direto na lista; sem ela inteira, recarrega.
+              const nova = mensagemDaLinha(payload.new);
+              if (nova && nova.sessionId === sessao) appendLocal(nova);
+              else agendarRecarga();
+            },
+          )
+          .subscribe(),
+      );
+    });
     return () => {
+      montado = false;
       canais.forEach((c) => supabase.removeChannel(c));
     };
   }, [sessionId, veRolagensPrivadas, appendLocal, agendarRecarga]);
