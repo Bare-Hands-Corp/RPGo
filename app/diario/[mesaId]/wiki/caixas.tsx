@@ -16,8 +16,11 @@ import { EscolherPedaco } from "./cronica";
 export function NaLinha({ p, editavel }: { p: PaginaDTO; editavel: boolean }) {
   const { mesaId, dados, acao, verNaLinha } = useWiki();
   const sep = dados.separador;
-  const [pedacoId, setPedacoId] = useState(p.pedacoId);
-  const [dia, setDia] = useState(p.dia);
+  // Só o que foi mexido aqui; depois de salvar, vale até a página voltar do servidor.
+  const [mexido, setMexido] = useState<{ pedacoId?: string | null; dia?: number | null; salvoEm?: string }>({});
+  const meu = mexido.salvoEm === undefined || mexido.salvoEm === p.atualizadaEm ? mexido : {};
+  const pedacoId = meu.pedacoId === undefined ? p.pedacoId : meu.pedacoId;
+  const dia = meu.dia === undefined ? p.dia : meu.dia;
   const mudou = pedacoId !== p.pedacoId || dia !== p.dia;
   const pedaco = dados.pedacos.find((x) => x.id === p.pedacoId);
 
@@ -28,11 +31,18 @@ export function NaLinha({ p, editavel }: { p: PaginaDTO; editavel: boolean }) {
         <>
           <label className="wv-campo">
             <span>{sep.singular}</span>
-            <EscolherPedaco valor={pedacoId} aoMudar={setPedacoId} />
+            <EscolherPedaco valor={pedacoId} aoMudar={(v) => setMexido({ ...meu, pedacoId: v, salvoEm: undefined })} />
           </label>
-          {dados.calendario && <CampoData calendario={dados.calendario} valor={dia} aoMudar={setDia} />}
-          {mudou && (
-            <button type="button" className="wv-btn wv-btn--primario wv-btn--fino" onClick={() => void acao(definirTempoWiki(mesaId, p.id, { pedacoId, dia }))}>
+          {dados.calendario && <CampoData calendario={dados.calendario} valor={dia} aoMudar={(v) => setMexido({ ...meu, dia: v, salvoEm: undefined })} />}
+          {mudou && meu.salvoEm === undefined && (
+            <button
+              type="button"
+              className="wv-btn wv-btn--primario wv-btn--fino"
+              onClick={async () => {
+                const em = p.atualizadaEm;
+                if (await acao(definirTempoWiki(mesaId, p.id, { pedacoId, dia }))) setMexido({ pedacoId, dia, salvoEm: em });
+              }}
+            >
               Salvar
             </button>
           )}

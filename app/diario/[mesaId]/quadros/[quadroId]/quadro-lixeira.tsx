@@ -77,6 +77,7 @@ export function Lixeira({
     setOcupado(i.cartao.id);
     try {
       const r = exigir(await restaurarCartoesQuadro(mesaId, quadroId, [i.cartao.id]));
+      if (r.repetidos.length > 0) return avisar("Esta página já está no quadro.");
       aoRestaurar(r.cartoes, r.ligacoes);
       setItens((l) => (l ? l.filter((x) => x.cartao.id !== i.cartao.id) : l));
     } catch (e) {

@@ -322,6 +322,11 @@
   resize: vertical;
   outline: none;
 }
+.wv-editor-aviso {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--warning);
+}
 .wv-editor-pe {
   display: flex;
   flex-wrap: wrap;

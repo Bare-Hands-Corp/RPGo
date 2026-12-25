@@ -51,7 +51,7 @@ async function cssFontAwesome(): Promise<string> {
 let cache: Promise<string | undefined> | null = null;
 
 // CSS das fontes, buscado uma vez; undefined = deixa o html-to-image tentar sozinho.
-function cssDasFontes() {
+export function cssDasFontes() {
   cache ??= Promise.all([cssFontAwesome(), cssInter()])
     .then((partes) => partes.join("\n"))
     .catch((e) => {

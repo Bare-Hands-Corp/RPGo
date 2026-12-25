@@ -13,25 +13,27 @@ import { LinkPagina } from "./partes";
 
 const comoLista = (v: Valor | undefined): string[] => (v === undefined || v === "" ? [] : Array.isArray(v) ? v : [String(v)]);
 
-// Remonta quando a página muda no servidor (key com atualizadaEm em pagina.tsx):
-// até lá, mostra o que acabou de ser salvo (a resposta chega um pouco depois).
+// O que acabou de ser salvo aparece até a página voltar do servidor.
 export function FichaPagina({ p: doServidor, editavel }: { p: PaginaDTO; editavel: boolean }) {
   const { categoria, relacoes, editarModelo } = useWiki();
-  const [salvo, setSalvo] = useState<Pick<PaginaDTO, "valores" | "extras"> | null>(null);
-  const p = salvo ? { ...doServidor, ...salvo } : doServidor;
+  const [salvo, setSalvo] = useState<(Pick<PaginaDTO, "valores" | "extras"> & { em: string }) | null>(null);
+  const p = salvo?.em === doServidor.atualizadaEm ? { ...doServidor, valores: salvo.valores, extras: salvo.extras } : doServidor;
   const c = categoria(p.categoriaId);
   const valorDe = (f: Campo, vs: Valores) => (f.tipo === "pagina" && f.relacao ? idsDoCampoRelacao(f, p.id, relacoes) : comoLista(vs[f.id]));
   const visiveis = camposVisiveis(c.campos, p.valores);
   const preenchidos = visiveis.filter((f) => valorDe(f, p.valores).length > 0);
   const vazios = visiveis.filter((f) => valorDe(f, p.valores).length === 0);
-  const [editando, setEditando] = useState(editavel && preenchidos.length === 0 && p.extras.length === 0 && c.campos.length > 0);
+  // null = ninguém abriu nem fechou: a ficha vazia já nasce aberta.
+  const [escolha, setEditando] = useState<boolean | null>(null);
+  const editando = escolha ?? (editavel && preenchidos.length === 0 && p.extras.length === 0 && c.campos.length > 0);
 
   if (editando)
     return (
       <EditorFicha
         p={p}
+        aoMexer={() => setEditando(true)}
         aoFechar={(novo) => {
-          if (novo) setSalvo(novo);
+          if (novo) setSalvo({ ...novo, em: doServidor.atualizadaEm });
           setEditando(false);
         }}
       />
@@ -90,23 +92,25 @@ export function FichaPagina({ p: doServidor, editavel }: { p: PaginaDTO; editave
   );
 }
 
-function EditorFicha({ p, aoFechar }: { p: PaginaDTO; aoFechar: (salvo?: Pick<PaginaDTO, "valores" | "extras">) => void }) {
+function EditorFicha({ p, aoMexer, aoFechar }: { p: PaginaDTO; aoMexer: () => void; aoFechar: (salvo?: Pick<PaginaDTO, "valores" | "extras">) => void }) {
   const { mesaId, categoria, acao } = useWiki();
   const c = categoria(p.categoriaId);
-  const [valores, setValores] = useState<Valores>(() => ({ ...p.valores }));
-  const [extras, setExtras] = useState<Extra[]>(() => p.extras.map(([k, v]): Extra => [k, v]));
+  // Só o que foi mexido aqui: o resto acompanha o que os outros salvarem.
+  const [mexidos, setMexidos] = useState<Record<string, Valor | undefined>>({});
+  const [meusExtras, setMeusExtras] = useState<Extra[] | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const extras = meusExtras ?? p.extras;
+  const setExtras = (fn: (xs: Extra[]) => Extra[]) => setMeusExtras((xs) => fn(xs ?? p.extras));
+  const valores: Valores = {};
+  for (const [id, v] of Object.entries({ ...p.valores, ...mexidos })) if (v !== undefined) valores[id] = v;
   const mudar = (id: string, v: Valor | undefined) =>
-    setValores((vs) => {
-      const n = { ...vs };
-      if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) delete n[id];
-      else n[id] = v;
-      return n;
-    });
+    setMexidos((ms) => ({ ...ms, [id]: v === "" || (Array.isArray(v) && v.length === 0) ? undefined : v }));
 
   return (
     <form
       className="wv-ficha wv-ficha--editando"
+      onPointerDownCapture={aoMexer}
+      onFocusCapture={aoMexer}
       onSubmit={async (e) => {
         e.preventDefault();
         setSalvando(true);

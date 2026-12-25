@@ -33,6 +33,8 @@ import {
 } from "@/lib/efeitos-servidor";
 import { acoesEmCurso, type AcaoQueDura } from "@/lib/turno";
 import { SO_PRINCIPAIS } from "@/lib/acesso-ficha";
+import { sessaoPrivadaDe } from "@/lib/acesso-sessao";
+import { TIPO_CD_OCULTA, idDaCdOculta } from "@/lib/cd-oculta";
 import type { Prisma } from "@prisma/client";
 import type { Dado } from "@/lib/dice";
 
@@ -590,8 +592,23 @@ export async function criarSolicitacaoTeste(
       ? `Salvaguarda de ${atributoNome}`
       : payload.selecao.nome;
 
+  const id = crypto.randomUUID();
+  // CD oculta: fica na sessão do narrador, que os jogadores não recebem.
+  if (payload.privacidade.ocultarCd) {
+    await prisma.mensagem.create({
+      data: {
+        id: idDaCdOculta(id),
+        sessionId: sessaoPrivadaDe(mesaId),
+        uid: userId,
+        nome: "Narrador",
+        tipo: TIPO_CD_OCULTA,
+        detalhes: { solicitacaoTesteId: id, cd: payload.cd },
+      },
+    });
+  }
   const mensagem = await prisma.mensagem.create({
     data: {
+      id,
       sessionId: mesaId,
       uid: userId,
       nome: "Narrador",
@@ -605,7 +622,6 @@ export async function criarSolicitacaoTeste(
           payload.selecao.tipo === "pericia" ? payload.selecao.slugCanonico ?? null : null,
         atributo: atributoSlug,
         cd: payload.privacidade.ocultarCd ? null : payload.cd,
-        cdInterna: payload.cd,
         ocultarCd: payload.privacidade.ocultarCd,
         ocultarRolagem: payload.privacidade.ocultarRolagem,
         ocultarResultado: payload.privacidade.ocultarResultado,

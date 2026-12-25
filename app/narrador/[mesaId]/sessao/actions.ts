@@ -238,13 +238,15 @@ async function mudarParticipantes(combateId: string, mudar: () => Promise<unknow
 export async function iniciarSessao(mesaId: string) {
   await autorizarNarrador(mesaId);
 
-  const existente = await prisma.sessao.findFirst({ where: { mesaId, encerradaEm: null } });
-  let sessao = existente;
-  if (!sessao) {
+  const sessao = await prisma.$transaction(async (tx) => {
+    // Trava por mesa: cliques repetidos abrem uma sessão só.
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${"sessao:" + mesaId}))`;
+    const existente = await tx.sessao.findFirst({ where: { mesaId, encerradaEm: null } });
+    if (existente) return existente;
     // Numera a sessão em sequência (o diário a mostra como "Sessão N").
-    const ultima = await prisma.sessao.aggregate({ where: { mesaId }, _max: { numero: true } });
-    sessao = await prisma.sessao.create({ data: { mesaId, numero: (ultima._max.numero ?? 0) + 1 } });
-  }
+    const ultima = await tx.sessao.aggregate({ where: { mesaId }, _max: { numero: true } });
+    return tx.sessao.create({ data: { mesaId, numero: (ultima._max.numero ?? 0) + 1 } });
+  });
 
   revalidar(mesaId);
   return serializarSessao(await buscarSessaoCompleta(sessao.id));

@@ -26,7 +26,9 @@ import {
   registrarRolagem,
   listarMensagens,
 } from "./actions";
+import { erroLegivel } from "@/lib/acoes";
 import type { MensagemSerializada } from "@/lib/mensagens";
+import { TIPO_CD_OCULTA } from "@/lib/cd-oculta";
 
 // Fuso fixo: o servidor (UTC) e o navegador precisam gerar o mesmo texto na hidratação.
 const FUSO = "America/Sao_Paulo";
@@ -136,6 +138,10 @@ function abaDaMensagem(m: MensagemSerializada): AbaConversa {
   return UUID.test(m.uid) ? "chat" : "rolagens";
 }
 
+// Ordem do banco: hora de gravação e, no empate, o id.
+const vemDepois = (a: MensagemSerializada, b: MensagemSerializada) =>
+  a.timestamp === b.timestamp ? a.id > b.id : a.timestamp > b.timestamp;
+
 // Pedido de teste só aparece pro narrador e pra quem foi chamado.
 function testeVisivel(m: MensagemSerializada, personagemId: string | null): boolean {
   if (m.tipo !== "teste") return true;
@@ -189,7 +195,7 @@ function avisarErro(e: unknown, padrao: string) {
   Swal.fire({
     icon: "error",
     title: "Erro",
-    text: e instanceof Error ? e.message : padrao,
+    text: e instanceof Error ? erroLegivel(e.message) : padrao,
     background: "var(--bg-card)",
     color: "var(--text-main)",
   });
@@ -234,7 +240,12 @@ export const PainelChat = forwardRef<PainelChatHandle, Props>(function PainelCha
   const appendLocal = useCallback((msg: MensagemSerializada) => {
     setMensagens((prev) => {
       const i = prev.findIndex((m) => m.id === msg.id);
-      if (i === -1) return [...prev, msg];
+      if (i === -1) {
+        // Duas enviadas juntas podem chegar trocadas: cada uma entra no seu lugar.
+        let lugar = prev.length;
+        while (lugar > 0 && vemDepois(prev[lugar - 1], msg)) lugar--;
+        return [...prev.slice(0, lugar), msg, ...prev.slice(lugar)];
+      }
       const copia = prev.slice();
       copia[i] = msg;
       return copia;
@@ -290,11 +301,20 @@ export const PainelChat = forwardRef<PainelChatHandle, Props>(function PainelCha
   const listas = useMemo(() => {
     const porAba: Record<AbaConversa, MensagemSerializada[]> = { chat: [], rolagens: [] };
     for (const m of mensagens) {
-      if (!testeVisivel(m, personagemId)) continue;
+      if (m.tipo === TIPO_CD_OCULTA || !testeVisivel(m, personagemId)) continue;
       porAba[abaDaMensagem(m)].push(m);
     }
     return porAba;
   }, [mensagens, personagemId]);
+  // As CDs escondidas chegam só ao narrador, cada uma numa linha própria.
+  const cdsOcultas = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const m of mensagens) {
+      const d = m.tipo === TIPO_CD_OCULTA ? (m.detalhes as { solicitacaoTesteId?: string; cd?: number } | null) : null;
+      if (d?.solicitacaoTesteId && typeof d.cd === "number") mapa.set(d.solicitacaoTesteId, d.cd);
+    }
+    return mapa;
+  }, [mensagens]);
   const lista = listas[aba];
   const ultimaId = lista.length > 0 ? lista[lista.length - 1].id : null;
   const ultimaEhMinha = lista.length > 0 && lista[lista.length - 1].uid === userId;
@@ -314,14 +334,16 @@ export const PainelChat = forwardRef<PainelChatHandle, Props>(function PainelCha
 
   // Mensagem nova: acompanha se o usuário está no fim (ou se é dele); lendo o
   // histórico, só avisa.
-  const ultimaVista = useRef<string | null>(ultimaId);
+  const quantas = lista.length;
+  const ultimaVista = useRef({ id: ultimaId, quantas });
   useLayoutEffect(() => {
-    if (ultimaVista.current === ultimaId) return;
-    ultimaVista.current = ultimaId;
+    const antes = ultimaVista.current;
+    if (antes.id === ultimaId && antes.quantas === quantas) return;
+    ultimaVista.current = { id: ultimaId, quantas };
     if (!visivel) return;
-    if (noFim.current || ultimaEhMinha) irProFim();
-    else setHaNovas(true);
-  }, [ultimaId, ultimaEhMinha, visivel, irProFim]);
+    if (noFim.current || (ultimaEhMinha && antes.id !== ultimaId)) irProFim();
+    else if (antes.id !== ultimaId) setHaNovas(true);
+  }, [ultimaId, quantas, ultimaEhMinha, visivel, irProFim]);
 
   function aoRolar() {
     const el = containerRef.current;
@@ -509,6 +531,7 @@ export const PainelChat = forwardRef<PainelChatHandle, Props>(function PainelCha
         dano={danoDe.get(m.id) ?? null}
         continua={continua}
         jaRolou={m.tipo === "teste" ? respondeuAoTeste(mensagens, m.id, userId) : false}
+        cdOculta={cdsOcultas.get(m.id) ?? null}
         meuUid={userId}
         userName={userName}
         sessionId={sessionId}
@@ -544,6 +567,7 @@ export const PainelChat = forwardRef<PainelChatHandle, Props>(function PainelCha
                   msg={m}
                   hora={formatoHora.format(new Date(m.timestamp))}
                   jaRolou={false}
+                  cdOculta={null}
                   userName={userName}
                   sessionId={sessionId}
                   personagemId={personagemId}
@@ -591,17 +615,16 @@ export const PainelChat = forwardRef<PainelChatHandle, Props>(function PainelCha
 // Campo de texto à parte: digitar não redesenha a lista de mensagens.
 function CampoMensagem({ enviar }: { enviar: (texto: string) => Promise<boolean> }) {
   const [texto, setTexto] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const fila = useRef(Promise.resolve());
 
-  async function mandar() {
+  // Limpa o campo na hora; se o envio falhar, o texto volta.
+  function mandar() {
     const t = texto.trim();
-    if (!t || enviando) return;
-    setEnviando(true);
-    try {
-      if (await enviar(t)) setTexto("");
-    } finally {
-      setEnviando(false);
-    }
+    if (!t) return;
+    setTexto("");
+    fila.current = fila.current.then(async () => {
+      if (!(await enviar(t).catch(() => false))) setTexto((novo) => (novo ? `${t} ${novo}` : t));
+    });
   }
 
   return (
@@ -622,7 +645,7 @@ function CampoMensagem({ enviar }: { enviar: (texto: string) => Promise<boolean>
           }
         }}
       />
-      <button type="button" title="Enviar" aria-label="Enviar" onClick={mandar} disabled={enviando || !texto.trim()}>
+      <button type="button" title="Enviar" aria-label="Enviar" onClick={mandar} disabled={!texto.trim()}>
         <i className="fas fa-paper-plane" />
       </button>
     </div>
@@ -742,6 +765,8 @@ type MensagemProps = {
   dano: MensagemSerializada | null;
   continua: boolean;
   jaRolou: boolean;
+  // CD escondida do pedido de teste (só o narrador recebe).
+  cdOculta: number | null;
   meuUid: string;
   userName: string;
   sessionId: string;
@@ -754,6 +779,7 @@ const MensagemView = memo(function MensagemView({
   dano,
   continua,
   jaRolou,
+  cdOculta,
   meuUid,
   userName,
   sessionId,
@@ -774,6 +800,7 @@ const MensagemView = memo(function MensagemView({
         msg={msg}
         hora={hora}
         jaRolou={jaRolou}
+        cdOculta={cdOculta}
         userName={userName}
         sessionId={sessionId}
         personagemId={personagemId}
@@ -1247,6 +1274,7 @@ function TesteMensagemView({
   msg,
   hora,
   jaRolou,
+  cdOculta,
   userName,
   sessionId,
   personagemId,
@@ -1255,6 +1283,7 @@ function TesteMensagemView({
   msg: MensagemSerializada;
   hora: string;
   jaRolou: boolean;
+  cdOculta: number | null;
   userName: string;
   sessionId: string;
   personagemId: string | null;
@@ -1294,12 +1323,7 @@ function TesteMensagemView({
   const dadosExtras = personagemId ? detalhes.dadosPorAlvo?.[personagemId] ?? [] : [];
   // Bônus progressivos que sobem, perdem ou zeram a cada rolagem.
   const progressivos = personagemId ? detalhes.progressivosPorAlvo?.[personagemId] ?? [] : [];
-  const cdInterna =
-    typeof detalhes.cdInterna === "number"
-      ? detalhes.cdInterna
-      : typeof detalhes.cd === "number"
-        ? detalhes.cd
-        : null;
+  const cdDoNarrador = cdOculta ?? detalhes.cd ?? detalhes.cdInterna ?? null;
   const ocultarCd = detalhes.ocultarCd ?? (detalhes.privacidadeCd === false);
   const ocultarRolagem = detalhes.ocultarRolagem ?? false;
   const ocultarResultado = detalhes.ocultarResultado ?? (detalhes.privacidadeResultado === false);
@@ -1313,7 +1337,6 @@ function TesteMensagemView({
     setRolando(true);
     try {
       const resultado = rolarDados([{ faces: 20, sinal: 1 }, ...dadosExtras], bonusAtual, modoAtual);
-      const sucesso = typeof cdInterna === "number" ? resultado.total >= cdInterna : null;
       const mensagem = await registrarRolagem(
         sessionId,
         userName,
@@ -1327,7 +1350,6 @@ function TesteMensagemView({
           tipoTeste: true,
           pericia: detalhes.pericia || null,
           cd: ocultarCd ? null : detalhes.cd ?? null,
-          sucesso,
           privacidadeResultado: !ocultarResultado,
           ocultarRolagem,
           ocultarResultado,
@@ -1368,7 +1390,7 @@ function TesteMensagemView({
         titulo={titulo}
         sub={`Teste pedido a ${envolvidos.length} ${envolvidos.length === 1 ? "personagem" : "personagens"}`}
         hora={hora}
-        chips={typeof cdInterna === "number" ? <span className="rc-chip">CD {cdInterna}</span> : null}
+        chips={typeof cdDoNarrador === "number" ? <span className="rc-chip">CD {cdDoNarrador}</span> : null}
       >
         <div className="teste-lista">
           {envolvidos.length === 0 ? (
